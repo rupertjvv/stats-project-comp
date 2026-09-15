@@ -15,3 +15,6 @@
 *.out
 *.toc
 *.synctex.gz
+
+# placeholder prediction file (until group_name is set)
+GROUP_NAME_HERE.txt
