@@ -1,10 +1,10 @@
-# STA 244 — AF Regression Project 2026
+# STA 244 - AF Regression Project 2026
 
 Multiple linear regression model that predicts second-hand vehicle **price** (ZAR)
 from a vehicle's characteristics, for an online marketplace's automated pricing tool.
 
-**[View the report (PDF)](https://github.com/rupertjvv/stats-project-comp/blob/main/S244_Regression_Project_2026.pdf)** —
-if the inline preview doesn't load, use the
+**[View the report (PDF)](https://github.com/rupertjvv/stats-project-comp/blob/main/S244_Regression_Project_2026.pdf)**.
+If the inline preview doesn't load, use the
 [raw download](https://raw.githubusercontent.com/rupertjvv/stats-project-comp/main/S244_Regression_Project_2026.pdf).
 
 ## Contents
@@ -19,7 +19,7 @@ if the inline preview doesn't load, use the
 ## Approach
 
 Everything in the report is restricted to methods actually covered in Statistics 244
-(Chapters 1–4 and 7), which is what the brief requires.
+(Chapters 1 to 4 and 7), which is what the brief requires.
 
 - **Response transformation.** Box-Cox over the course's grid
   $\lambda \in \{2, 1, 0.5, 0, -1\}$, evaluated with the Lilliefors test, adjusted $R^2$

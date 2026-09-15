@@ -58,7 +58,7 @@ cars <- cars %>% select(-listing_id, -model_year)
 There are `r nrow(cars)` cars and no missing values anywhere. I went through every variable one
 at a time before modelling; the plots below are the ones that changed what I did next. Price is
 heavily right-skewed with a long tail of expensive cars, and the drop-off against age and
-against mileage is a curve rather than a straight line — a car loses a lot of value in its first
+against mileage is a curve rather than a straight line: a car loses a lot of value in its first
 few years and then the loss slows down.
 
 ```{r eda1, echo=FALSE, fig.height=1.95, fig.cap="Price is right-skewed with a long tail. Price falls with age and mileage at a decreasing rate, and the age curves sit at clearly different levels for different segments."}
@@ -107,8 +107,8 @@ ggarrange(c1, c2, c3, ncol = 3, widths = c(1.2, 1, 1.3))
 # Training and validation sets
 
 I split the data before touching any model, so that nothing I decide later is influenced by the
-data I judge it on. I went with 80/20. Most of the predictors are factors — `make` alone needs
-11 dummy variables — so the training set has to be big enough to estimate all those levels
+data I judge it on. I went with 80/20. Most of the predictors are factors, and `make` alone needs
+11 dummy variables, so the training set has to be big enough to estimate all those levels
 properly, and 20% still leaves over 400 cars, enough for the validation RMSE to be a stable
 number rather than a lucky one. The seed makes the split, and everything downstream of it,
 reproducible.
@@ -151,7 +151,7 @@ kbl(round(t(lam), 4))
 $\lambda = 0$ wins on all three measures and it is not close: the validation RMSE is about
 R`r format(round(lam[4, 2] - lam[4, 4], -3), big.mark = ",")` better than leaving price
 untransformed, and it is the only $\lambda$ where normality is not rejected. So I model
-$\log(\text{price})$ from here on. It suits the problem too —
+$\log(\text{price})$ from here on. It suits the problem too:
 depreciation works as a percentage of value rather than a fixed number of rand, so on the log
 scale each coefficient becomes a percentage effect, and the back-transform $e^{\hat\eta}$ can
 never return a negative price.
@@ -233,7 +233,7 @@ Every step up to `segment:age^2` improves the validation RMSE while the training
 errors stay close together, so those terms are picking up real structure rather than noise. The
 `make:segment` row is the counter-example and the reason I stopped where I did: it drops the
 training RMSE but the validation RMSE jumps and the gap between the two blows out. That is
-overfitting — it is estimating 44 make-by-segment cells, many with very few cars in them. I also
+overfitting: it is estimating 44 make-by-segment cells, many with very few cars in them. I also
 tried `segment:mileage`, `segment:engine_size`, `vehicle_age:mileage` and `previous_owners` as a
 factor; none improved the validation RMSE, so none are in the model.
 
@@ -277,7 +277,7 @@ The residual plot shows no remaining pattern and an even band across the fitted 
 linearity and constant variance both hold on the log scale. The Q-Q plot lies on the line and
 Lilliefors does not reject normality at the 5% level, which means I can trust the $t$- and
 $F$-tests on the coefficients and not only the predictions. That is entirely down to the log
-transform — on the raw price scale normality was rejected outright. Collinearity is fine too. I
+transform: on the raw price scale normality was rejected outright. Collinearity is fine too. I
 check VIFs on the additive model rather than the final one, since polynomial and interaction
 terms are correlated with their own components by construction and their VIFs would be
 misleading. The worst is 4.37 (`engine_size`), under the guideline of 5.
@@ -290,12 +290,12 @@ c(high_leverage = sum(lev), outliers = sum(out), both = sum(lev & out))
 ```
 
 `r sum(out)` cars have a standardised residual bigger than 2 in absolute value, which is
-`r round(100 * mean(out), 1)`% of the training set — almost exactly the 5% you would expect from
+`r round(100 * mean(out), 1)`% of the training set, almost exactly the 5% you would expect from
 normal residuals, so that is ordinary scatter and not bad data. Only `r sum(lev & out)` cars are
 both high-leverage and outlying. I looked at those two individually: they are old luxury cars
 with very high mileage, unusual but perfectly plausible adverts rather than capture errors.
 Refitting without them moved the validation RMSE by less than R20. I have no evidence they are
-wrong and dropping them buys nothing, so I keep them — the marketplace has to price cars like
+wrong and dropping them buys nothing, so I keep them: the marketplace has to price cars like
 these too.
 
 # What the model says, and how the business uses it
@@ -323,7 +323,7 @@ Age and mileage do most of the work, and the segment interaction controls how fa
 car loses value. On the fitted curves above a bakkie loses about 8.6% a year over its first five years
 against 10.3% for a luxury car, and because that compounds the gap widens with age: by twenty
 years a bakkie is still worth roughly 13% of its year-one price where a luxury car is down to
-9%. Segment also shifts the whole price level and `make` shifts it again within a segment — the
+9%. Segment also shifts the whole price level and `make` shifts it again within a segment: the
 three German makes sit clearly above the rest. Every row in the table is significant and every
 one points the way a buyer would expect. Condition and history are worth real money:
 no service record costs about 16% against a full one, and a reported accident about 11%.
@@ -335,7 +335,7 @@ advert's price to its prediction gives a straight percentage over- or under-pric
 natural way to tell a buyer "this one is 20% above what comparable cars go for", and a
 prediction interval around the fitted value sets a defensible band for what counts as
 "substantially" more expensive. **Data collection:** colour, warranty length and province can
-all come off the advert form without hurting the estimates — three fewer fields to capture,
+all come off the advert form without hurting the estimates: three fewer fields to capture,
 validate and store. What the business should spend its effort on is age, mileage, segment, make,
 engine size, service history and accident history.
 
