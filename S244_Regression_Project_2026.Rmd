@@ -1,7 +1,9 @@
 ---
 title: "Pricing Second-Hand Cars: A Multiple Linear Regression Model"
-subtitle: "Statistics 244 -- AF Regression Project 2026"
-author: "Rupert van Vuuren"
+subtitle: "Statistics 244 - AF Regression Project 2026"
+author: |
+  | Rupert van Vuuren, Kyle Landon Phiri
+  | Kgethilwe Segoale, Matthew Williams
 date: "`r format(Sys.Date(), '%d %B %Y')`"
 output:
   pdf_document:
@@ -13,7 +15,7 @@ fontsize: 10pt
 header-includes:
   - \usepackage{float}
   - \floatplacement{figure}{H}
-  - \setlength{\parskip}{3pt}
+  - \setlength{\parskip}{2pt}
 ---
 
 ```{r setup, include=FALSE}
@@ -51,7 +53,7 @@ in price is actually explained.
 ```{r load}
 cars <- read.csv("resources/project_traindata.txt", stringsAsFactors = TRUE)
 # listing_id is just an advert number. model_year is a mirror image of vehicle_age
-# (they always add to 2026), so the two carry identical information -- I keep age.
+# (they always add to 2026), so the two carry identical information and I keep age.
 cars <- cars %>% select(-listing_id, -model_year)
 ```
 
@@ -349,7 +351,7 @@ Having chosen the model on the validation set, I refit it on all `r nrow(cars)` 
 final coefficients use every observation available, then predict the test set.
 
 ```{r predict}
-group_name <- "GROUP_NAME_HERE"   # <- EMSLearn group name, spaces replaced by "_"
+group_name <- "ANOVA_Level"   # names both the column and the file, spaces as "_"
 
 final_all <- lm(models[["+ segment:age^2"]], data = cars)
 s2_all    <- summary(final_all)$sigma^2

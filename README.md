@@ -13,7 +13,7 @@ If the inline preview doesn't load, use the
 |------|-------------|
 | `S244_Regression_Project_2026.Rmd` | Full analysis (EDA → model building → diagnostics → interpretation → predictions). Knit to PDF. |
 | `S244_Regression_Project_2026.pdf` | Knitted submission (6 pages). |
-| `<Group_name>.txt` | Competition predictions, written on knit. Set `group_name` in the `predict` chunk first: it names both the column and the file. |
+| `ANOVA_Level.txt` | Competition predictions, written on knit. `group_name` in the `predict` chunk names both the column and the file. |
 | `resources/` | Project brief, train/test data, and the Statistics 244 lecture slides and practical scripts. |
 
 ## Approach
