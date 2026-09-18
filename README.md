@@ -1,50 +1,80 @@
-# STA 244 - AF Regression Project 2026
+# STA 244 Regression Project
 
-Multiple linear regression model that predicts second-hand vehicle **price** (ZAR)
-from a vehicle's characteristics, for an online marketplace's automated pricing tool.
+A multiple linear regression model that predicts the price of a second hand car in rand from
+the vehicle's characteristics, written for an online marketplace that wants to suggest an
+asking price when a seller lists a car and flag adverts that look over or under priced.
 
-**[View the report (PDF)](https://github.com/rupertjvv/stats-project-comp/blob/main/S244_Regression_Project_2026.pdf)**.
-If the inline preview doesn't load, use the
-[raw download](https://raw.githubusercontent.com/rupertjvv/stats-project-comp/main/S244_Regression_Project_2026.pdf).
+Statistics 244 project, Stellenbosch University, 2026.
 
-## Contents
-
-| File | Description |
-|------|-------------|
-| `S244_Regression_Project_2026.Rmd` | Full analysis (EDA → model building → diagnostics → interpretation → predictions). Knit to PDF. |
-| `S244_Regression_Project_2026.pdf` | Knitted submission (6 pages). |
-| `ANOVA_Level.txt` | Competition predictions, written on knit. `group_name` in the `predict` chunk names both the column and the file. |
-| `resources/` | Project brief, train/test data, and the Statistics 244 lecture slides and practical scripts. |
+**[Read the report (PDF)](https://github.com/rupertjvv/stats-project-comp/blob/main/S244_Regression_Project_2026.pdf)**.
+GitHub's inline PDF viewer is unreliable, so if it does not load there is a
+[direct download](https://raw.githubusercontent.com/rupertjvv/stats-project-comp/main/S244_Regression_Project_2026.pdf).
 
 ## Approach
 
-Everything in the report is restricted to methods actually covered in Statistics 244
-(Chapters 1 to 4 and 7), which is what the brief requires.
+The model is judged on cars it has not seen, so the yardstick is root mean square error on a
+held out set rather than in sample fit. An 80/20 split with a fixed seed, and adjusted R squared
+reported alongside it as a sanity check.
 
-- **Response transformation.** Box-Cox over the course's grid
-  $\lambda \in \{2, 1, 0.5, 0, -1\}$, evaluated with the Lilliefors test, adjusted $R^2$
-  and validation RMSE. $\lambda = 0$ (log) wins on all three.
-- **Variables dropped.** `listing_id` (identifier), `model_year` (mirrors `vehicle_age`),
-  then `colour` + `warranty_months` (both AIC and BIC) and `province` (BIC).
-- **Selection.** Backward `step()` under AIC and BIC, compared on the validation set.
-  Stepwise rather than all-subsets so that each factor is added/removed as a whole block.
-- **Refinement.** Quadratic `vehicle_age` and `mileage`, plus `segment ×` both age terms
-  so the depreciation curve can differ by segment. `make:segment` was tested and rejected
-  as overfitting (training RMSE drops, validation RMSE jumps).
-- **Validation.** 80/20 split, `set.seed(244)`, RMSE in rand as the primary metric.
-- **Diagnostics.** Residual and Q-Q plots, Lilliefors (p = 0.085, normality not rejected),
-  VIF (max 4.37), leverage $h_{ii} > 2(p+1)/n$ and standardised residuals $|r_i| > 2$.
-- Validation RMSE ≈ **R34,068** (median price ≈ R141,500); final model refit on all 2,119 cars.
+**Price is modelled on the log scale.** Price is heavily right skewed, and its relationships
+with age and mileage both curve rather than run straight. Rather than guess at a fix, we fitted
+the same mean function under a Box-Cox transformation across the grid the course uses, lambda in
+{2, 1, 0.5, 0, -1}, and compared them on the Lilliefors test, adjusted R squared and validation
+RMSE. The log wins on all three, and it is the only one where normality is not rejected. It also
+straightens the age and mileage curves, evens out the error spread, and stops the model
+predicting a negative price.
 
-## Reproducing
+**Five variables dropped.** `listing_id` is an advert number. `model_year` is a perfect mirror
+of `vehicle_age`, since the two always sum to 2026, so keeping both is collinearity for nothing.
+Backward stepwise then drops `colour` and `warranty_months` under both AIC and BIC, which agrees
+with the flat colour boxplot, and BIC drops `province` on top of that. Losing those is worth
+something to the business too: it can stop recording them without hurting the estimates.
 
-Requires R (≥ 4.6) with `dplyr`, `ggplot2`, `ggpubr`, `scales`, `car`, `nortest`.
-Open in RStudio and **Knit**, or:
+**The final model** is the BIC model plus quadratic terms in age and mileage, plus `segment`
+interacted with both age terms, with the log normal correction applied on the back transform.
+Each step lowers the validation error. Luxury cars depreciate differently to budget ones, which
+is what the interaction is there for.
+
+Validation RMSE is about R34,068 against a median price near R141,500.
+
+## What was checked, and what was left alone
+
+The residuals scatter evenly with no leftover curve, so linearity and constant variance hold on
+the log scale. The Q-Q plot lies on the line and a Lilliefors test does not reject normality at
+the 5% level, which means the t and F tests on the coefficients can be trusted and not only the
+predictions. On the raw price scale normality was rejected outright, so that is down to the log
+transform. Collinearity is fine as well: the worst variance inflation factor is 4.37, under the
+usual guideline of 5.
+
+The most influential points are expensive, low mileage luxury cars. We checked them one by one
+and they are plausible adverts rather than data entry errors, so they stay. The model is meant
+to be able to price cars like that, and dropping them would only flatter the fit.
+
+We also tried collapsing the twelve makes into a premium and mainstream grouping, since grouping
+the levels of a busy factor is often worth doing. It cost accuracy on the validation set, and
+every make has at least 81 cars anyway, so `make` was left as it is.
+
+## Contents
+
+| File | What it is |
+|---|---|
+| `S244_Regression_Project_2026.Rmd` | The full analysis: EDA, model building, diagnostics, interpretation, predictions. Knits to PDF. |
+| `S244_Regression_Project_2026.pdf` | The knitted submission, within the 6 page limit. |
+| `ANOVA_Level.txt` | Test set predictions for the class competition, written out on knit. |
+| `resources/` | The project brief, the train and test data, and the course slides and practical scripts. |
+
+## Reproducing it
+
+Needs R 4.6 or later with `dplyr`, `ggplot2`, `ggpubr`, `scales`, `car` and `nortest`.
+Open in RStudio and knit, or:
 
 ```r
 rmarkdown::render("S244_Regression_Project_2026.Rmd")
 ```
 
-> Note: plots are rendered with `dev = "png"` rather than the default `pdf` device.
-> R's `pdf()` device references Helvetica without embedding it, which leaves the plot
-> axis labels blank in viewers that can't substitute the font.
+Plots are rendered with `dev = "png"` rather than R's default `pdf` device, which references
+Helvetica without embedding it and leaves the axis labels blank in viewers that cannot
+substitute the font.
+
+Rupert van Vuuren, Kyle Landon Phiri, Kgethilwe Segoale and
+Matthew Williams. Stellenbosch University, 2026.
