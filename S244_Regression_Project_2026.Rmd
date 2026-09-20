@@ -13,11 +13,13 @@ fontsize: 10pt
 header-includes:
   - \usepackage{float}
   - \usepackage{booktabs}
+  - \setlength{\abovetopsep}{3pt}      # tables were sitting flush against the text
+  - \setlength{\belowbottomsep}{6pt}   # the gap under the bottom rule is the one that showed
   - \usepackage{fancyvrb}
   - \fvset{fontsize=\footnotesize}   # code and output two sizes down, to stay inside 6 pages
   - \usepackage{setspace}
   - \setstretch{0.95}
-  - \setlength{\parskip}{1pt}
+  - \setlength{\parskip}{0pt}          # indentation already separates paragraphs, buys the table gaps
 ---
 
 ```{r setup, include=FALSE}
@@ -32,7 +34,7 @@ theme_set(theme_bw(base_size = 8))
 options(knitr.table.format = "latex",   # otherwise the tables become longtables and split
         knitr.kable.NA = "")            # leave a cell blank rather than printing NA
 rmse <- function(y, yhat) sqrt(mean((y - yhat)^2))
-kbl  <- function(x, ...) knitr::kable(x, booktabs = TRUE, ...)
+kbl  <- function(x, ...) knitr::kable(x, booktabs = TRUE, linesep = "", ...)  # no gap every 5 rows
 # RMSE in rand for a model fitted on log(price), back-transformed to the mean price
 score <- function(m, d) {
   s2 <- summary(m)$sigma^2
