@@ -24,18 +24,25 @@ RMSE. The log wins on all three, and it is the only one where normality is not r
 straightens the age and mileage curves, evens out the error spread, and stops the model
 predicting a negative price.
 
-**Five variables dropped.** `listing_id` is an advert number. `model_year` is a perfect mirror
+**Variables dropped.** `listing_id` is an advert number. `model_year` is a perfect mirror
 of `vehicle_age`, since the two always sum to 2026, so keeping both is collinearity for nothing.
 Backward stepwise then drops `colour` and `warranty_months` under both AIC and BIC, which agrees
-with the flat colour boxplot, and BIC drops `province` on top of that. Losing those is worth
-something to the business too: it can stop recording them without hurting the estimates.
+with the flat colour boxplot, and BIC drops `province` on top of that. Losing `colour` and
+`province` is worth something to the business too: it can stop recording them without hurting
+the estimates.
 
-**The final model** is the BIC model plus quadratic terms in age and mileage, plus `segment`
-interacted with both age terms, with the log normal correction applied on the back transform.
-Each step lowers the validation error. Luxury cars depreciate differently to budget ones, which
-is what the interaction is there for.
+**`warranty_months` earns its way back.** Selection ran before the curvature and interaction
+terms went in, and the leftover noise hid it. Asked again with the structure in place, it is
+worth about R230 on the validation error, so it goes back in. Once it is there `mileage^2` stops
+paying for itself, since age and mileage correlate at 0.68 and the mileage curve was mostly age
+showing through.
 
-Validation RMSE is about R34,068 against a median price near R141,500.
+**The final model** is the BIC model plus `warranty_months`, a quadratic term in age, and
+`segment` interacted with both age terms, with the log normal correction applied on the back
+transform. Luxury cars depreciate differently to budget ones, which is what the interaction is
+there for. Nothing goes beyond a second-order term, which is as far as the project allows.
+
+Validation RMSE is about R33,644 against a median price near R141,500.
 
 ## What was checked, and what was left alone
 

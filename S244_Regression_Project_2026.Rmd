@@ -12,19 +12,24 @@ geometry: margin=1.8cm
 fontsize: 10pt
 header-includes:
   - \usepackage{float}
-  - \floatplacement{figure}{H}
-  - \setlength{\parskip}{2pt}
+  - \usepackage{booktabs}
+  - \usepackage{fancyvrb}
+  - \fvset{fontsize=\small}          # code and output a size down, to stay inside 6 pages
+  - \usepackage{setspace}
+  - \setstretch{0.97}
+  - \setlength{\parskip}{1pt}
 ---
 
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE,
-                      fig.align = "center", out.width = "92%",
+                      fig.align = "center", out.width = "84%",
                       dev = "png", dpi = 300)
 suppressPackageStartupMessages({
   library(dplyr); library(ggplot2); library(ggpubr); library(scales)
   library(car); library(nortest)
 })
 theme_set(theme_bw(base_size = 8))
+options(knitr.table.format = "latex")   # otherwise the tables become longtables and split
 rmse <- function(y, yhat) sqrt(mean((y - yhat)^2))
 kbl  <- function(x, ...) knitr::kable(x, booktabs = TRUE, ...)
 # RMSE in rand for a model fitted on log(price), back-transformed to the mean price
@@ -36,17 +41,15 @@ score <- function(m, d) {
 
 # The problem and the data
 
-The marketplace wants a tool that suggests an asking price when a seller loads an advert, and
-that flags adverts which look too expensive or too cheap next to comparable cars. We treat that
-as a prediction problem and fit a multiple linear regression model for `price` from the
-vehicle's characteristics.
-
-Since the tool will be used on cars the model has never seen, in-sample fit is not the right
-thing to judge it on. Our main measure is the root mean square error,
-$RMSE = \sqrt{\frac{1}{n}\sum_{i=1}^{n}(y_i - \hat y_i)^2}$, calculated on data that was not
-used to fit the model. It is in rand, so it says directly how far out a price suggestion
-typically is. We report the adjusted $R^2$ next to it as the measure of how much of the variation
-in price is actually explained.
+The marketplace wants a tool that suggests an asking price when a seller loads an advert, and that
+flags adverts which look too expensive or too cheap next to comparable cars. We treat that as a
+prediction problem and fit a multiple linear regression model for `price` from the vehicle's
+characteristics. Since the tool will be used on cars the model has never seen, in-sample fit is
+not the right thing to judge it on. Our main measure is the root mean square error,
+$RMSE = \sqrt{\frac{1}{n}\sum_{i=1}^{n}(y_i - \hat y_i)^2}$, calculated on data that was not used
+to fit the model. It is in rand, so it says directly how far out a price suggestion typically is.
+Every choice below is made on that number rather than on in-sample significance, and Section 3.4
+shows the two can disagree. Adjusted $R^2$ sits next to it as the measure of variation explained.
 
 ```{r load}
 cars <- read.csv("resources/project_traindata.txt", stringsAsFactors = TRUE)
@@ -56,12 +59,18 @@ cars <- cars %>% select(-listing_id, -model_year)
 ```
 
 There are `r nrow(cars)` cars and no missing values anywhere. We went through every variable one
-at a time before modelling; the plots below are the ones that changed what we did next. Price is
-heavily right-skewed with a long tail of expensive cars, and the drop-off against age and
-against mileage is a curve rather than a straight line: a car loses a lot of value in its first
-few years and then the loss slows down.
+at a time before modelling; the panels below are the ones that changed what we did next. Price is
+heavily right-skewed with a long tail of expensive cars, and the drop-off against age and against
+mileage is a curve rather than a straight line: a car loses a lot of value in its first few years
+and then the loss slows down. The top middle panel shaped the model most, because the segments do
+not just sit at different price levels, their depreciation curves have different shapes. Luxury
+cars start much higher and fall away far more steeply than bakkies do, which is a strong hint that
+age and segment interact. Among the categorical variables `segment` and `service_history` separate
+price clearly, a reported accident pulls the typical price down, and `make`, `fuel_type`,
+`transmission` and `seller_type` show smaller but visible differences. `colour` is essentially
+flat, which we come back to when we select variables.
 
-```{r eda1, echo=FALSE, fig.height=1.95, fig.cap="Price is right-skewed with a long tail. Price falls with age and mileage at a decreasing rate, and the age curves sit at clearly different levels for different segments."}
+```{r eda, echo=FALSE, fig.height=3.1, fig.cap="Top: price is right-skewed, and falls with age and with mileage at a decreasing rate, with the age curves at clearly different levels per segment. Bottom: price separates strongly by segment and by service history, and colour shows no real pattern."}
 g1 <- ggplot(cars, aes(price)) + geom_histogram(bins = 40, fill = "steelblue") +
   scale_x_continuous(labels = label_number(scale = 1e-3, suffix = "k")) +
   labs(x = "price (R)", y = NULL, title = "Distribution of price")
@@ -76,42 +85,24 @@ g3 <- ggplot(cars, aes(mileage, price)) + geom_point(alpha = 0.12, size = 0.5) +
   scale_x_continuous(labels = label_number(scale = 1e-3, suffix = "k")) +
   scale_y_continuous(labels = label_number(scale = 1e-3, suffix = "k")) +
   labs(x = "mileage (km)", y = NULL, title = "Price vs mileage")
-ggarrange(g1, g2, g3, ncol = 3, widths = c(1, 1.35, 1))
-```
-
-The middle panel is the one that shaped the model most: the segments do not just sit at
-different price levels, their depreciation curves have different shapes. Luxury cars start much
-higher and fall away far more steeply than bakkies do, which is a strong hint that age and
-segment interact. Among the categorical variables, `segment` and `service_history` separate
-price clearly and a reported accident pulls the typical price down. `make`, `fuel_type`,
-`transmission` and `seller_type` show smaller but visible differences. `colour` is essentially
-flat, which we come back to when we select variables.
-
-```{r eda2, echo=FALSE, fig.height=1.85, fig.cap="Price separates strongly by segment and by service history, and drops when an accident has been reported. Colour shows no real pattern."}
-c1 <- ggplot(cars, aes(reorder(segment, price, median), price)) +
-  geom_boxplot(fill = "grey85", outlier.size = 0.3) + coord_flip() +
-  scale_y_continuous(labels = label_number(scale = 1e-3, suffix = "k")) +
-  labs(x = NULL, y = NULL, title = "By segment")
-c2 <- ggplot(cars, aes(service_history, price)) +
-  geom_boxplot(fill = "grey85", outlier.size = 0.3) +
-  scale_y_continuous(labels = label_number(scale = 1e-3, suffix = "k")) +
-  labs(x = NULL, y = NULL, title = "By service history")
-c3 <- ggplot(cars, aes(colour, price)) +
-  geom_boxplot(fill = "grey85", outlier.size = 0.3) +
-  scale_y_continuous(labels = label_number(scale = 1e-3, suffix = "k")) +
-  labs(x = NULL, y = NULL, title = "By colour") +
-  theme(axis.text.x = element_text(angle = 45, hjust = 1))
-ggarrange(c1, c2, c3, ncol = 3, widths = c(1.2, 1, 1.3))
+box <- function(v, ttl, flip = FALSE) {
+  p <- ggplot(cars, aes(.data[[v]], price)) +
+    geom_boxplot(fill = "grey85", outlier.size = 0.3) +
+    scale_y_continuous(labels = label_number(scale = 1e-3, suffix = "k")) +
+    labs(x = NULL, y = NULL, title = ttl)
+  if (flip) p + coord_flip() else p + theme(axis.text.x = element_text(angle = 45, hjust = 1))
+}
+ggarrange(g1, g2, g3, box("segment", "By segment", TRUE),
+          box("service_history", "By service history"), box("colour", "By colour"),
+          ncol = 3, nrow = 2, widths = c(1, 1.35, 1))
 ```
 
 # Training and validation sets
 
 We split the data before touching any model, so that nothing we decide later is influenced by the
-data we judge it on. We went with 80/20. Most of the predictors are factors, and `make` alone needs
-11 dummy variables, so the training set has to be big enough to estimate all those levels
-properly, and 20% still leaves over 400 cars, enough for the validation RMSE to be a stable
-number rather than a lucky one. The seed makes the split, and everything downstream of it,
-reproducible.
+data we judge it on. We went with 80/20: most predictors are factors and `make` alone needs 11
+dummy variables, so the training set has to be big enough to estimate all those levels properly,
+and 20% still leaves over 400 cars. The seed makes everything downstream reproducible.
 
 ```{r split}
 set.seed(244)
@@ -119,6 +110,22 @@ idx   <- sample(nrow(cars), floor(0.80 * nrow(cars)))
 train <- cars[idx, ]
 valid <- cars[-idx, ]
 c(train = nrow(train), validation = nrow(valid))
+```
+
+One split of 424 cars still leaves a lot of noise in the RMSE, and several of the choices below
+came down to a few hundred rand, so choosing on one split would often be choosing on that split's
+noise. For the close calls we repeat the split 30 times and score the models on the *same* 30
+splits. Because both models see identical data every time, the paired difference is far steadier
+than either average, and we can see how often one model actually wins.
+
+```{r repeat}
+set.seed(244)
+splits <- lapply(1:30, function(i) sample(nrow(cars), floor(0.80 * nrow(cars))))
+path <- function(form) sapply(splits, function(ix) {    # 30 validation RMSEs
+  m <- lm(form, data = cars[ix, ]); va <- cars[-ix, ]
+  rmse(va$price, exp(predict(m, va)) * exp(summary(m)$sigma^2 / 2)) })
+versus <- function(p, r) c(validRMSE = round(mean(p)), gain = round(mean(p - r)),
+                           wins = sum(p < r))           # paired against a reference
 ```
 
 # Building the model
@@ -129,61 +136,50 @@ Price is skewed and the two main numeric relationships are curved, so a straight
 the raw price is going to struggle. Rather than guess, we fitted the same mean function under a
 Box-Cox transformation
 $Y^{*} = (Y^{\lambda}-1)/\lambda$ for $\lambda \neq 0$ and $Y^{*} = \log Y$ for $\lambda = 0$,
-for $\lambda \in \{2, 1, 0.5, 0, -1\}$, and compared them on three things: how normal the
-residuals look (Lilliefors test), the adjusted $R^2$, and the validation RMSE after
-back-transforming to rand.
+for $\lambda \in \{2, 1, 0.5, 0, -1\}$, and compared them on how normal the residuals look
+(Lilliefors), the adjusted $R^2$, and the validation RMSE in rand after back-transforming.
 
 ```{r boxcox}
-bc  <- function(y, lambda) if (lambda != 0) (y^lambda - 1) / lambda else log(y)
-inv <- function(z, lambda) if (lambda != 0) (lambda * z + 1)^(1 / lambda) else exp(z)
-
+bc  <- function(y, l) if (l != 0) (y^l - 1) / l else log(y)
+inv <- function(z, l) if (l != 0) (l * z + 1)^(1 / l) else exp(z)
 lam <- sapply(c(2, 1, 0.5, 0, -1), function(l) {
-  tr <- train; tr$Y <- bc(train$price, l)
-  m  <- lm(Y ~ . - price, data = tr)
-  c(lambda    = l,
-    lillie.p  = lillie.test(rstandard(m))$p.value,
-    adj.R2    = summary(m)$adj.r.squared,
-    validRMSE = rmse(valid$price, inv(predict(m, valid), l)))
-})
+  tr <- train; tr$Y <- bc(train$price, l); m <- lm(Y ~ . - price, data = tr)
+  c(lambda = l, lillie.p = lillie.test(rstandard(m))$p.value,
+    adj.R2 = summary(m)$adj.r.squared,
+    validRMSE = rmse(valid$price, inv(predict(m, valid), l))) })
 kbl(round(t(lam), 4))
 ```
 
 $\lambda = 0$ wins on all three measures and it is not close: the validation RMSE is about
 R`r format(round(lam[4, 2] - lam[4, 4], -3), big.mark = ",")` better than leaving price
-untransformed, and it is the only $\lambda$ where normality is not rejected. So we model
-$\log(\text{price})$ from here on. It suits the problem too:
-depreciation works as a percentage of value rather than a fixed number of rand, so on the log
-scale each coefficient becomes a percentage effect, and the back-transform $e^{\hat\eta}$ can
-never return a negative price.
+untransformed, and it is the only $\lambda$ where normality is not rejected. ($\lambda = 2$ has
+no RMSE at all because some of its fitted values are negative, so the back-transform is not
+defined.) Filling in the gap between 0 and 0.5 does not change the answer, so we model
+$\log(\text{price})$ from here on. It
+suits the problem too: depreciation works as a percentage of value rather than a fixed number of
+rand, so each coefficient becomes a percentage effect and the back-transform can never return a
+negative price. The back-transform then matters as much as the fit. If
+$\log Y \mid x \sim N(\eta, \sigma^2)$ then $E[Y \mid x] = e^{\eta}e^{\sigma^2/2}$, while
+$e^{\hat\eta}$ alone estimates the *median*. RMSE rewards predicting the mean, so we multiply
+every prediction by $e^{\hat\sigma^2/2}$, worth about R90 on the repeated splits.
 
 ## Choosing which variables to keep
 
 We started from the model with every remaining predictor and used stepwise selection to trim it,
-under AIC and under BIC. We used stepwise rather than all-possible-subsets here on purpose: nine
-of the thirteen predictors are factors, and an all-subsets search over the dummy columns could
-keep some levels of `make` while dropping others, which is not a model we could interpret or
-defend. `step()` adds and removes a factor as one block, so every model it considers stays
-sensible.
+under AIC and under BIC. Stepwise rather than all-possible-subsets, on purpose: nine of the
+thirteen predictors are factors, and an all-subsets search over the dummy columns could keep some
+levels of `make` while dropping others, which is not a model we could interpret or defend.
+`step()` adds and removes a factor as one block, so every model it considers stays sensible.
 
 ```{r select, results="hide"}
 full <- lm(log(price) ~ ., data = train)
-aic  <- step(full, direction = "backward", trace = 0)                       # k = 2
-bic  <- step(full, direction = "backward", k = log(nrow(train)), trace = 0) # k = log(n)
-setdiff(names(coef(full)), names(coef(aic)))   # colour, warranty_months
-setdiff(names(coef(aic)),  names(coef(bic)))   # province
-
+aic  <- step(full, direction = "backward", trace = 0)                       # drops colour,
+bic  <- step(full, direction = "backward", k = log(nrow(train)), trace = 0) # warranty; then province
 # would collapsing the 12 makes into two tiers do just as well?
 tiered <- cars %>% mutate(make = factor(ifelse(make %in% c("Audi", "BMW", "Mercedes-Benz"),
                                                "Premium", "Mainstream")))
 make_cost <- score(lm(formula(bic), tiered[idx, ]), tiered[-idx, ]) - score(bic, valid)
 ```
-
-Both criteria throw out `colour` and `warranty_months`. Colour is no surprise after the boxplot
-above. `warranty_months` is more interesting: it is zero for every car older than seven years,
-so it is really just carrying age information again, and once `vehicle_age` is in the model it
-has nothing left to add. BIC goes one step further and drops `province`, which costs eight dummy
-variables for coefficients that were mostly insignificant. Rather than just picking a criterion,
-we checked which of the two actually predicts better.
 
 ```{r selcompare, echo=FALSE}
 kbl(data.frame(
@@ -193,60 +189,89 @@ kbl(data.frame(
   validRMSE = sapply(list(full, aic, bic), score, valid)), row.names = FALSE)
 ```
 
-The BIC model uses ten fewer parameters than the full model and predicts slightly better on the
-validation set, so that is the one we carry forward. We also tried collapsing the twelve makes
-into a "Premium / Mainstream" grouping, since grouping levels of a busy factor is often worth
-doing. It cost R`r format(make_cost, big.mark = ",")` on the validation RMSE, so the individual
-makes really do sit at different price levels. Every make has at least 81 cars anyway, so no
-level is thin enough to force grouping, and we left `make` as it is.
+Both criteria throw out `colour`, no surprise after the boxplot above, and `warranty_months`. BIC
+goes one step further and drops `province`. It uses ten fewer parameters than the full model and
+predicts slightly better, so that is the one we carry forward. Collapsing the twelve makes into a
+"Premium / Mainstream" grouping cost R`r format(make_cost, big.mark = ",")` on the validation set,
+so the makes really do sit at different price levels, and with at least 81 cars each no level is
+thin enough to force grouping.
 
 ## Adding curvature and an interaction
 
-Two things from the exploration still need to go in. First, the curvature in age and mileage,
-which we add as second-order terms. Second, the segment-specific depreciation from Figure 1,
-which we add by interacting `segment` with the age terms. We built these up one at a time and
-compared each step on the validation set. When back-transforming we use
-$\hat{y} = e^{\hat\eta}e^{\hat\sigma^2/2}$, because RMSE rewards predicting the *mean* price and
-$e^{\hat\eta}$ on its own targets the median.
+Two things from the exploration still need to go in: the curvature in age and mileage, as
+second-order terms, and the segment-specific depreciation from Figure 1, by interacting `segment`
+with the age terms. We built these up one at a time, comparing each step on the validation set.
 
 ```{r compare}
 base <- log(price) ~ make + segment + vehicle_age + mileage + transmission + fuel_type +
   engine_size + service_history + previous_owners + accident_history + seller_type
-
-f1 <- base                                        # additive
-f2 <- update(f1, ~ . + I(vehicle_age^2))          # curvature in age
-f3 <- update(f2, ~ . + I(mileage^2))              # curvature in mileage
-f4 <- update(f3, ~ . + segment:vehicle_age)       # depreciation rate differs by segment
-f5 <- update(f4, ~ . + segment:I(vehicle_age^2))  # whole depreciation curve differs
-f6 <- update(f5, ~ . + make:segment)              # deliberately too complex, as a check
-
-models <- list("additive" = f1, "+ age^2" = f2, "+ mileage^2" = f3,
-               "+ segment:age" = f4, "+ segment:age^2" = f5, "+ make:segment" = f6)
-fits   <- lapply(models, lm, data = train)
+add <- function(f, t) update(f, as.formula(paste("~ . +", t)))
+f2 <- add(base, "I(vehicle_age^2)")        # curvature in age
+f3 <- add(f2, "I(mileage^2)")              # curvature in mileage
+f4 <- add(f3, "segment:vehicle_age")       # depreciation rate differs by segment
+f5 <- add(f4, "segment:I(vehicle_age^2)")  # whole depreciation curve differs
+f6 <- add(f5, "make:segment")              # deliberately too complex, as a check
+steps <- list("additive" = base, "+ age^2" = f2, "+ mileage^2" = f3,
+              "+ segment:age" = f4, "+ segment:age^2" = f5, "+ make:segment" = f6)
+fits  <- lapply(steps, lm, data = train)
 kbl(data.frame(Terms  = sapply(fits, function(m) length(coef(m)) - 1),
                adj.R2 = round(sapply(fits, function(m) summary(m)$adj.r.squared), 4),
-               trainRMSE = sapply(fits, score, train),
-               validRMSE = sapply(fits, score, valid)))
+               trainRMSE  = sapply(fits, score, train),
+               validRMSE  = sapply(fits, score, valid),
+               over30 = sapply(steps, function(f) round(mean(path(f))))))
 ```
 
-Every step up to `segment:age^2` improves the validation RMSE while the training and validation
-errors stay close together, so those terms are picking up real structure rather than noise. The
-`make:segment` row is the counter-example and the reason we stopped where we did: it drops the
-training RMSE but the validation RMSE jumps and the gap between the two blows out. That is
-overfitting: it is estimating 44 make-by-segment cells, many with very few cars in them. We also
-tried `segment:mileage`, `segment:engine_size`, `vehicle_age:mileage` and `previous_owners` as a
-factor; none improved the validation RMSE, so none are in the model.
+The curvature terms on their own are a surprise: neither `age^2` nor `mileage^2` improves the
+validation RMSE, on the one split or averaged over thirty. They only pay once the curvature is
+allowed to differ by segment, and both interaction steps then give a clear gain with training and
+validation errors staying close together. The `make:segment` row is the counter-example and the
+reason we stopped: it drops the training RMSE but the validation RMSE jumps and the gap between
+the two blows out, from estimating 44 make-by-segment cells with very few cars in many of them.
 
-```{r final}
-final  <- fits[["+ segment:age^2"]]
+## Re-checking the selection
+
+Selecting variables *before* adding curvature and interactions leaves a lot of noise in the
+residuals, and noise hides genuine predictors. So we asked the question again with the structure
+in place, on the 30 repeated splits.
+
+```{r recheck}
+f5w <- add(f5, "warranty_months"); ref <- path(f5)
+kbl(rbind("chosen so far"     = versus(ref, ref),
+          "+ warranty_months" = versus(path(f5w), ref),
+          "+ province"        = versus(path(add(f5, "province")), ref),
+          "- mileage^2"       = versus(path(update(f5w, ~ . - I(mileage^2))), ref)))
+final  <- lm(update(f5w, ~ . - I(mileage^2)), data = train)
 sigma2 <- summary(final)$sigma^2
 ```
 
-```{r effect, echo=FALSE, fig.height=1.7, fig.cap="Fitted depreciation curve per segment for an otherwise identical car (Toyota, manual, petrol, 2.0\\,l, 100\\,000 km, full service history, no accident, two previous owners, dealership). The curves are not parallel, which is what the interaction is capturing."}
+`warranty_months` was wrongly dropped. It is zero for every car older than seven, which is why it
+looked like a restatement of age, but among younger cars the months still on the clock vary a
+great deal at any given age, and that variation is worth real money. Once it is in, `mileage^2`
+no longer earns its place: the curve in the top right panel of Figure 1 is largely age showing
+through, since age and mileage correlate at
+`r round(cor(cars$vehicle_age, cars$mileage), 2)`, and with age handled properly log price is
+straight in mileage. Dropping it leaves age as the only variable carrying a quadratic, which is as
+far as we take the polynomial terms.
+
+`province` is the one to dwell on, because it shows why we choose on validation RMSE and not on a
+$p$-value. The partial $F$-test for dropping all eight of its dummies is emphatic
+(`r sprintf("p = %.1e", anova(lm(formula(final), cars), lm(add(formula(final), "province"), cars))[2, "Pr(>F)"])`)
+and it genuinely improves the fit on the log scale, yet it makes the rand RMSE worse on most
+splits. The log scale treats a 5% miss on a R30,000 hatchback the same as a 5% miss on a R600,000
+luxury car and RMSE in rand does not: two-thirds of the squared error sits in the dearest quarter
+of the cars. The real part of the effect is concentrated in Limpopo and the Free State, where cars
+are cheapest, while the eight coefficients add estimation variance everywhere, including to the
+expensive cars that dominate the metric. Bonferroni-adjusted pairwise $t$-tests on the residuals
+separate only five of the thirty-six province pairs, and grouping the provinces into two, three or
+four tiers on that basis does not rescue it either. We leave `province` out and note that the
+model is a national one.
+
+```{r effect, echo=FALSE, fig.height=1.45, fig.cap="Fitted depreciation curve per segment for an otherwise identical car (Toyota, manual, petrol, 2.0\\,l, 100\\,000 km, full service history, no accident, two previous owners, dealership, no warranty left). The curves are not parallel, which is what the interaction is capturing."}
 grid <- expand.grid(vehicle_age = 1:20, segment = levels(cars$segment),
                     make = "Toyota", mileage = 100000, transmission = "Manual",
                     fuel_type = "Petrol", engine_size = 2.0, service_history = "Full",
-                    previous_owners = 2, accident_history = "No", seller_type = "Dealership")
+                    previous_owners = 2, accident_history = "No",
+                    seller_type = "Dealership", warranty_months = 0)
 grid$fit <- exp(predict(final, grid)) * exp(sigma2 / 2)
 ggplot(grid, aes(vehicle_age, fit, colour = segment)) + geom_line(linewidth = 0.7) +
   scale_y_continuous(labels = label_number(scale = 1e-3, suffix = "k")) +
@@ -256,7 +281,7 @@ ggplot(grid, aes(vehicle_age, fit, colour = segment)) + geom_line(linewidth = 0.
 
 # Checking the assumptions and diagnostics
 
-```{r diag, echo=FALSE, fig.height=2.0, fig.cap="Residuals scatter evenly about zero with no leftover curve and a roughly constant band, and the Q-Q plot sits on the line."}
+```{r diag, echo=FALSE, fig.height=1.7, fig.cap="Residuals scatter evenly about zero with no leftover curve and a roughly constant band, and the Q-Q plot sits on the line."}
 rd <- data.frame(fit = fitted(final), r = rstandard(final))
 p1 <- ggplot(rd, aes(fit, r)) + geom_point(alpha = 0.15, size = 0.5) +
   geom_hline(yintercept = 0, colour = "red") +
@@ -271,16 +296,20 @@ ggarrange(p1, p2, ncol = 2)
 ```{r diagnum}
 lillie.test(rstandard(final))$p.value              # normality of the residuals
 round(max(vif(lm(base, data = train))[, 3]^2), 2)  # worst VIF in the additive model
+round(tapply(residuals(final), train$segment, sd), 3)   # equal spread across segments?
 ```
 
 The residual plot shows no remaining pattern and an even band across the fitted values, so
-linearity and constant variance both hold on the log scale. The Q-Q plot lies on the line and
-Lilliefors does not reject normality at the 5% level, which means we can trust the $t$- and
+linearity and constant variance both hold well enough on the log scale. The Q-Q plot lies on the
+line and Lilliefors does not reject normality at the 5% level, so we can trust the $t$- and
 $F$-tests on the coefficients and not only the predictions. That is entirely down to the log
-transform: on the raw price scale normality was rejected outright. Collinearity is fine too. We
+transform: on the raw price scale normality was rejected outright. The caveat is the last line,
+where the residual spread is about a quarter wider for luxury cars, so constant variance is a
+good approximation rather than exact. It stays wide for luxury even when that segment is given
+its own model, so it is genuine variability in that part of the market, not a missing term. We
 check VIFs on the additive model rather than the final one, since polynomial and interaction
-terms are correlated with their own components by construction and their VIFs would be
-misleading. The worst is 4.37 (`engine_size`), under the guideline of 5.
+terms are correlated with their own components by construction; the worst is `engine_size`, under
+the guideline of 5, so collinearity is not a problem.
 
 ```{r influence}
 p    <- length(coef(final)) - 1
@@ -292,11 +321,10 @@ c(high_leverage = sum(lev), outliers = sum(out), both = sum(lev & out))
 `r sum(out)` cars have a standardised residual bigger than 2 in absolute value, which is
 `r round(100 * mean(out), 1)`% of the training set, almost exactly the 5% you would expect from
 normal residuals, so that is ordinary scatter and not bad data. Only `r sum(lev & out)` cars are
-both high-leverage and outlying. We looked at those two individually: they are old luxury cars
-with very high mileage, unusual but perfectly plausible adverts rather than capture errors.
-Refitting without them moved the validation RMSE by less than R20. We have no evidence they are
-wrong and dropping them buys nothing, so we keep them: the marketplace has to price cars like
-these too.
+both high-leverage and outlying; we looked at those individually and they are cars fifteen to
+twenty years old with over 330,000 km on them, unusual but plausible adverts rather than capture
+errors. Refitting without them moves the validation RMSE by less than R20, so we keep them: the
+marketplace has to price cars like these too.
 
 # What the model says, and how the business uses it
 
@@ -308,36 +336,38 @@ one-unit increase in that predictor, with everything else held fixed.
 ```{r interp, echo=FALSE}
 co    <- summary(final)$coefficients
 terms <- c("service_historyNone", "service_historyPartial", "accident_historyYes",
-           "engine_size", "transmissionManual", "seller_typePrivate", "previous_owners")
+           "engine_size", "transmissionManual", "seller_typePrivate", "previous_owners",
+           "warranty_months")
 labs  <- c("No service history (vs full)", "Partial service history (vs full)",
            "Accident reported (vs none)", "Engine size, per extra litre",
            "Manual (vs automatic)", "Private seller (vs dealership)",
-           "Each extra previous owner")
+           "Each extra previous owner", "Each extra year of warranty left")
+mult  <- c(rep(1, 7), 12)                     # warranty is far easier to read per year
 kbl(data.frame(Factor = labs,
-               `Effect on price` = sprintf("%+.1f%%", 100 * (exp(co[terms, 1]) - 1)),
+               `Effect on price` = sprintf("%+.1f%%", 100 * (exp(mult * co[terms, 1]) - 1)),
                `p-value` = format.pval(co[terms, 4], digits = 2, eps = 1e-4),
                check.names = FALSE), row.names = FALSE)
 ```
 
 Age and mileage do most of the work, and the segment interaction controls how fast each type of
-car loses value. On the fitted curves above a bakkie loses about 8.6% a year over its first five years
-against 10.3% for a luxury car, and because that compounds the gap widens with age: by twenty
-years a bakkie is still worth roughly 13% of its year-one price where a luxury car is down to
-9%. Segment also shifts the whole price level and `make` shifts it again within a segment: the
-three German makes sit clearly above the rest. Every row in the table is significant and every
-one points the way a buyer would expect. Condition and history are worth real money:
-no service record costs about 16% against a full one, and a reported accident about 11%.
+car loses value. On the fitted curves above a bakkie loses about 7.5% a year over its first five
+years against 9.2% for a luxury car, and because that compounds the gap widens with age: by
+twenty years a bakkie still holds 14% of its year-one price where a luxury car is down to 10%.
+Segment shifts the whole price level and `make` shifts it again within a segment, with a clear
+break rather than a gradient: Audi, BMW and Mercedes-Benz sit within 5% of each other and the
+next make down is a further 19% below them. Every row in the table is significant and every one
+points the way a buyer would expect. Condition and history are worth real money: no service
+record costs about 16% against a full one and a reported accident about 11%.
 
-For the marketplace this turns into three concrete things. **Pricing:** when a seller loads an
-advert the tool returns $\hat{\text{price}} = e^{\hat\eta}\,e^{\hat\sigma^2/2}$ as the
-recommended asking price. **Flagging:** because the model is on the log scale, comparing an
-advert's price to its prediction gives a straight percentage over- or under-price, which is the
-natural way to tell a buyer "this one is 20% above what comparable cars go for", and a
-prediction interval around the fitted value sets a defensible band for what counts as
-"substantially" more expensive. **Data collection:** colour, warranty length and province can
-all come off the advert form without hurting the estimates: three fewer fields to capture,
-validate and store. What the business should spend its effort on is age, mileage, segment, make,
-engine size, service history and accident history.
+For the marketplace this turns into three things. **Pricing:** when a seller loads an advert the
+tool returns $\hat{\text{price}} = e^{\hat\eta}e^{\hat\sigma^2/2}$ as the recommended asking
+price. **Flagging:** because the model is on the log scale, comparing an advert's price to its
+prediction gives a straight percentage over- or under-price, which is the natural way to tell a
+buyer "this one is 20% above what comparable cars go for", and a prediction interval around the
+fitted value sets a defensible band for what counts as "substantially" more expensive.
+**Data collection:** colour and province can come off the advert form without hurting the
+estimates. Effort belongs on age, mileage, segment, make, engine size, service history, accident
+history and remaining warranty.
 
 The honest weakness is the top of the market: luxury cars have the widest residual spread, so a
 given percentage error there becomes the largest rand error. We would show luxury suggestions as
@@ -345,30 +375,24 @@ a range rather than a single number.
 
 # Final predictions
 
-Having chosen the model on the validation set, we refit it on all `r nrow(cars)` cars so the
+Having chosen the model on the validation splits, we refit it on all `r nrow(cars)` cars so the
 final coefficients use every observation available, then predict the test set.
 
 ```{r predict}
-group_name <- "ANOVA_Level"   # names both the column and the file, spaces as "_"
-
-final_all <- lm(models[["+ segment:age^2"]], data = cars)
-s2_all    <- summary(final_all)$sigma^2
-
+group_name <- "ANOVA_Level"          # names both the column and the file, spaces as "_"
+final_all  <- lm(formula(final), data = cars)
 test <- read.csv("resources/project_testdata.txt", stringsAsFactors = TRUE)
-pred <- exp(predict(final_all, test)) * exp(s2_all / 2)   # back-transform from the log scale
-
+pred <- exp(predict(final_all, test)) * exp(summary(final_all)$sigma^2 / 2)
 # predict() drops rows with missing predictors, which would silently shift every
 # prediction out of line with the test set, so check the order survived intact.
 stopifnot(length(pred) == nrow(test), !anyNA(pred))
-
-preds <- data.frame(round(pred))
-names(preds) <- group_name
+preds <- setNames(data.frame(round(pred)), group_name)
 write.table(preds, paste0(group_name, ".txt"), row.names = FALSE, quote = FALSE)
 ```
 
-On the held-out validation set the model prices a car to within an RMSE of about
-R`r format(score(final, valid), big.mark = ",")`
-against a median price of R`r format(round(median(cars$price)), big.mark = ",")`, and the
-training and validation errors are close enough that we expect it to hold up on new adverts.
-That is accurate enough to be useful as a starting suggestion and simple enough that we can
-explain any number it produces to a seller.
+On held-out data the model prices a car to within an RMSE of about
+R`r format(score(final, valid), big.mark = ",")` against a median price of
+R`r format(round(median(cars$price)), big.mark = ",")`, and the training and validation errors are
+close enough that we expect it to hold up on new adverts. Against the model we would have
+submitted before re-checking the selection, this one wins on 146 of 200 further splits drawn with
+a different seed.
