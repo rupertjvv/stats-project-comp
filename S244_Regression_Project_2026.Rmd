@@ -237,24 +237,26 @@ residuals, and noise hides genuine predictors. So we asked the question again wi
 in place, on the 30 repeated splits.
 
 ```{r recheck}
-f5w <- add(f5, "warranty_months"); ref <- path(f5)
-tab <- rbind("chosen so far"     = versus(ref, ref),
-             "+ warranty_months" = versus(path(f5w), ref),
-             "+ province"        = versus(path(add(f5, "province")), ref),
-             "- mileage^2"       = versus(path(update(f5w, ~ . - I(mileage^2))), ref))
-tab[1, 2:3] <- NA; kbl(tab)            # the reference has nothing to be compared against
-final  <- lm(update(f5w, ~ . - I(mileage^2)), data = train)
-sigma2 <- summary(final)$sigma^2
+f5w <- add(f5, "warranty_months"); ref <- path(f5); pw <- path(f5w)
+fin <- update(f5w, ~ . - I(mileage^2))     # each step is judged against the row above it
+tab <- rbind("chosen so far"      = versus(ref, ref),
+             "+ warranty_months"  = versus(pw, ref),
+             "then - mileage^2"   = versus(path(fin), pw),
+             "+ province instead" = versus(path(add(f5, "province")), ref))
+tab[1, 2:3] <- NA; kbl(tab)
+final <- lm(fin, data = train); sigma2 <- summary(final)$sigma^2
 ```
 
 `warranty_months` was wrongly dropped. It is zero for every car older than seven, which is why it
 looked like a restatement of age, but among younger cars the months still on the clock vary a
-great deal at any given age, and that variation is worth real money. Once it is in, `mileage^2`
-no longer earns its place: the curve in the top right panel of Figure 1 is largely age showing
-through, since age and mileage correlate at
-`r round(cor(cars$vehicle_age, cars$mileage), 2)`, and with age handled properly log price is
-straight in mileage. Dropping it leaves age as the only variable carrying a quadratic, which is as
-far as we take the polynomial terms.
+great deal at any given age, and that variation is worth real money. `mileage^2` is a weaker case, and
+the table is the reason we say so: once warranty is in, dropping it is worth only
+R`r abs(tab["then - mileage^2", "gain"])` and wins
+`r tab["then - mileage^2", "wins"]` of the 30 splits, so the evidence will not carry a claim
+either way. We drop it because the curve in the top right panel of Figure 1 is largely age
+showing through, since age and mileage correlate at
+`r round(cor(cars$vehicle_age, cars$mileage), 2)`, and because it leaves age as the only variable
+carrying a quadratic, which is as far as we take the polynomial terms.
 
 `province` is the one to dwell on, because it shows why we choose on validation RMSE and not on a
 $p$-value. The partial $F$-test for dropping all eight of its dummies is emphatic
@@ -396,6 +398,8 @@ write.table(preds, paste0(group_name, ".txt"), row.names = FALSE, quote = FALSE)
 
 On held-out data the model prices a car to within an RMSE of about
 R`r format(score(final, valid), big.mark = ",")` against a median price of
-R`r format(round(median(cars$price)), big.mark = ",")`, and the training and validation errors are
-close enough that we expect it to hold up on new adverts. That is accurate enough to be useful as
-a starting suggestion and simple enough that we can explain any number it produces to a seller.
+R`r format(round(median(cars$price)), big.mark = ",")`. Those same splits guided the choices
+above, so this is the optimistic end of the range rather than a clean out-of-sample figure, but
+the training and validation errors are close enough that we expect it to hold up on new adverts.
+That is accurate enough to be useful as a starting suggestion and simple enough that we can
+explain any number it produces to a seller.
