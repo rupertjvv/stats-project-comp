@@ -46,9 +46,10 @@ predictions. On the raw price scale normality was rejected outright, so that is 
 transform. Collinearity is fine as well: the worst variance inflation factor is 4.37, under the
 usual guideline of 5.
 
-The most influential points are expensive, low mileage luxury cars. We checked them one by one
-and they are plausible adverts rather than data entry errors, so they stay. The model is meant
-to be able to price cars like that, and dropping them would only flatter the fit.
+The most influential points are cars fifteen to twenty years old with over 330,000 km on them.
+We checked them one by one and they are plausible adverts rather than data entry errors, so they
+stay. The model is meant to be able to price cars like that, and dropping them would only
+flatter the fit.
 
 We also tried collapsing the twelve makes into a premium and mainstream grouping, since grouping
 the levels of a busy factor is often worth doing. It cost accuracy on the validation set, and
