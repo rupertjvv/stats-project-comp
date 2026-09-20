@@ -76,5 +76,4 @@ Plots are rendered with `dev = "png"` rather than R's default `pdf` device, whic
 Helvetica without embedding it and leaves the axis labels blank in viewers that cannot
 substitute the font.
 
-Rupert van Vuuren, Kyle Landon Phiri, Kgethilwe Segoale and
-Matthew Williams. Stellenbosch University, 2026.
+Rupert van Vuuren. Stellenbosch University, 2026.
