@@ -29,7 +29,8 @@ suppressPackageStartupMessages({
   library(car); library(nortest)
 })
 theme_set(theme_bw(base_size = 8))
-options(knitr.table.format = "latex")   # otherwise the tables become longtables and split
+options(knitr.table.format = "latex",   # otherwise the tables become longtables and split
+        knitr.kable.NA = "")            # leave a cell blank rather than printing NA
 rmse <- function(y, yhat) sqrt(mean((y - yhat)^2))
 kbl  <- function(x, ...) knitr::kable(x, booktabs = TRUE, ...)
 # RMSE in rand for a model fitted on log(price), back-transformed to the mean price
@@ -58,8 +59,9 @@ cars <- read.csv("resources/project_traindata.txt", stringsAsFactors = TRUE)
 cars <- cars %>% select(-listing_id, -model_year)
 ```
 
-There are `r nrow(cars)` cars and no missing values anywhere. We went through every variable one
-at a time before modelling; the panels below are the ones that changed what we did next. Price is
+There are `r format(nrow(cars), big.mark = ",")` cars and no missing values anywhere. We went
+through every variable one at a time before modelling; the panels below are the ones that
+changed what we did next. Price is
 heavily right-skewed with a long tail of expensive cars, and the drop-off against age and against
 mileage is a curve rather than a straight line: a car loses a lot of value in its first few years
 and then the loss slows down. The top middle panel shaped the model most, because the segments do
@@ -147,7 +149,7 @@ lam <- sapply(c(2, 1, 0.5, 0, -1), function(l) {
   c(lambda = l, lillie.p = lillie.test(rstandard(m))$p.value,
     adj.R2 = summary(m)$adj.r.squared,
     validRMSE = rmse(valid$price, inv(predict(m, valid), l))) })
-kbl(round(t(lam), 4))
+kbl(cbind(round(t(lam)[, 1:3], 4), validRMSE = round(t(lam)[, "validRMSE"])))  # RMSE to the rand
 ```
 
 $\lambda = 0$ wins on all three measures and it is not close: the validation RMSE is about
@@ -236,10 +238,11 @@ in place, on the 30 repeated splits.
 
 ```{r recheck}
 f5w <- add(f5, "warranty_months"); ref <- path(f5)
-kbl(rbind("chosen so far"     = versus(ref, ref),
-          "+ warranty_months" = versus(path(f5w), ref),
-          "+ province"        = versus(path(add(f5, "province")), ref),
-          "- mileage^2"       = versus(path(update(f5w, ~ . - I(mileage^2))), ref)))
+tab <- rbind("chosen so far"     = versus(ref, ref),
+             "+ warranty_months" = versus(path(f5w), ref),
+             "+ province"        = versus(path(add(f5, "province")), ref),
+             "- mileage^2"       = versus(path(update(f5w, ~ . - I(mileage^2))), ref))
+tab[1, 2:3] <- NA; kbl(tab)            # the reference has nothing to be compared against
 final  <- lm(update(f5w, ~ . - I(mileage^2)), data = train)
 sigma2 <- summary(final)$sigma^2
 ```
@@ -375,8 +378,9 @@ a range rather than a single number.
 
 # Final predictions
 
-Having chosen the model on the validation splits, we refit it on all `r nrow(cars)` cars so the
-final coefficients use every observation available, then predict the test set.
+Having chosen the model on the validation splits, we refit it on all
+`r format(nrow(cars), big.mark = ",")` cars so the final coefficients use every observation
+available, then predict the test set.
 
 ```{r predict}
 group_name <- "ANOVA_Level"          # names both the column and the file, spaces as "_"
