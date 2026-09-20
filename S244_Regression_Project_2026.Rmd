@@ -393,6 +393,5 @@ write.table(preds, paste0(group_name, ".txt"), row.names = FALSE, quote = FALSE)
 On held-out data the model prices a car to within an RMSE of about
 R`r format(score(final, valid), big.mark = ",")` against a median price of
 R`r format(round(median(cars$price)), big.mark = ",")`, and the training and validation errors are
-close enough that we expect it to hold up on new adverts. Against the model we would have
-submitted before re-checking the selection, this one wins on 146 of 200 further splits drawn with
-a different seed.
+close enough that we expect it to hold up on new adverts. That is accurate enough to be useful as
+a starting suggestion and simple enough that we can explain any number it produces to a seller.
