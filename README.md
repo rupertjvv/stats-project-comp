@@ -27,9 +27,8 @@ predicting a negative price.
 **Variables dropped.** `listing_id` is an advert number. `model_year` is a perfect mirror
 of `vehicle_age`, since the two always sum to 2026, so keeping both is collinearity for nothing.
 Backward stepwise then drops `colour` and `warranty_months` under both AIC and BIC, which agrees
-with the flat colour boxplot, and BIC drops `province` on top of that. Losing `colour` and
-`province` is worth something to the business too: it can stop recording them without hurting
-the estimates.
+with the flat colour boxplot, and BIC drops `province` on top of that. Losing `colour` is worth
+something to the business too: it can stop recording it without hurting the estimates.
 
 **`warranty_months` earns its way back.** Selection ran before the curvature and interaction
 terms went in, and the leftover noise hid it. Asked again with the structure in place, it is
@@ -37,12 +36,22 @@ worth about R230 on the validation error, so it goes back in. Once it is there `
 paying for itself, since age and mileage correlate at 0.68 and the mileage curve was mostly age
 showing through.
 
-**The final model** is the BIC model plus `warranty_months`, a quadratic term in age, and
-`segment` interacted with both age terms, with the log normal correction applied on the back
-transform. Luxury cars depreciate differently to budget ones, which is what the interaction is
-there for. Nothing goes beyond a second-order term, which is as far as the project allows.
+**`province` comes back as one dummy instead of eight.** All nine levels together make the rand
+error worse, even though the partial F test for them is emphatic, because eight coefficients
+estimated off as few as fifty cars add variance to the expensive cars that dominate the metric.
+Bonferroni adjusted pairwise comparisons separate only three of the thirty six province pairs,
+and Free State or Limpopo is the cheaper side of all three, so the signal is not nine provinces,
+it is that two of them are cheap. A single flag for those two is worth about R130 on the
+validation error, and with it in the model none of the thirty six pairs separate any more.
 
-Validation RMSE is about R33,644 against a median price near R141,500.
+**The final model** is the BIC model plus `warranty_months`, the low price province flag, a
+quadratic term in age, and `segment` interacted with both age terms, with the log normal
+correction applied on the back transform. Luxury cars depreciate differently to budget ones,
+which is what the interaction is there for. Nothing goes beyond a second-order term, which is as
+far as the project allows.
+
+Holdout RMSE is about R27,800 against a median price near R141,500, measured on 15% of the data
+that was locked away before any model was fitted.
 
 ## What was checked, and what was left alone
 
@@ -50,7 +59,7 @@ The residuals scatter evenly with no leftover curve, so linearity and constant v
 the log scale. The Q-Q plot lies on the line and a Lilliefors test does not reject normality at
 the 5% level, which means the t and F tests on the coefficients can be trusted and not only the
 predictions. On the raw price scale normality was rejected outright, so that is down to the log
-transform. Collinearity is fine as well: the worst variance inflation factor is 4.37, under the
+transform. Collinearity is fine as well: the worst variance inflation factor is 4.28, under the
 usual guideline of 5.
 
 The most influential points are cars fifteen to twenty years old with over 330,000 km on them.
@@ -60,7 +69,9 @@ flatter the fit.
 
 We also tried collapsing the twelve makes into a premium and mainstream grouping, since grouping
 the levels of a busy factor is often worth doing. It cost accuracy on the validation set, and
-every make has at least 81 cars anyway, so `make` was left as it is.
+every make has at least 81 cars anyway, so `make` was left as it is. The same idea applied to
+`province` went the other way, which is the point: whether grouping helps depends on how thin
+the levels are, not on the fact that there are a lot of them.
 
 ## Contents
 
