@@ -302,7 +302,9 @@ for those two keeps it at an eighth of the cost and turns a loss into a gain of
 R`r abs(tab["+ low-price flag", "gain"])` over `r tab["+ low-price flag", "wins"]` of the 30 splits.
 With the flag in, the same comparisons separate
 `r {pv2 <- pairwise.t.test(residuals(lm(fin, train)), train$province, p.adjust.method = "bonferroni")$p.value; sum(pv2 < 0.05, na.rm = TRUE)}`
-of the thirty-six pairs, so nothing is left for the other seven dummies.
+of the thirty-six pairs, so nothing is left for the other seven dummies. Which two provinces it
+names is the least settled part of this, with Northern Cape just behind them, so the flag is
+better read as a low-price group than as a claim about those two in particular.
 
 That locks the model, at R`r format(score(final, train), big.mark = ",")` on training against
 R`r format(score(final, valid), big.mark = ",")` on validation, a
@@ -353,9 +355,8 @@ transform: on the raw price scale normality was rejected outright. The caveat is
 where the residual spread is about a quarter wider for luxury cars, so constant variance is a
 good approximation rather than exact. It stays wide for luxury even when that segment is given
 its own model, so it is genuine variability in that part of the market, not a missing term. We
-check VIFs on the additive model rather than the final one, since polynomial and interaction
-terms are correlated with their own components by construction; the worst is `engine_size`, under
-the guideline of 5, so collinearity is not a problem.
+check VIFs on the additive model, since polynomial and interaction terms are correlated with
+their own components by construction; the worst is `engine_size`, under the guideline of 5.
 
 ```{r influence}
 p    <- length(coef(final)) - 1
