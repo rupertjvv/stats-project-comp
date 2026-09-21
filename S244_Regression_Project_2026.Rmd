@@ -184,10 +184,11 @@ on the validation set here.
 ## Choosing which variables to keep
 
 We started from the model with every remaining predictor and used stepwise selection to trim it,
-under AIC and under BIC. Stepwise rather than all-possible-subsets, on purpose: nine of the
-thirteen predictors are factors, and an all-subsets search over the dummy columns could keep some
-levels of `make` while dropping others, which is not a model we could interpret or defend.
-`step()` adds and removes a factor as one block, so every model it considers stays sensible.
+under AIC and under BIC. Stepwise rather than all-possible-subsets, on purpose:
+`r sum(sapply(cars, is.factor))` of the `r ncol(cars) - 1` predictors are factors, and an
+all-subsets search over the dummy columns could keep some levels of `make` while dropping others,
+which is not a model we could interpret or defend. Backward `step()` drops a factor as one block,
+so every model it considers stays sensible.
 
 ```{r select, results="hide"}
 full <- lm(log(price) ~ ., data = train)
@@ -207,7 +208,8 @@ kbl(data.frame(
 ```
 
 Both criteria throw out `colour`, no surprise after the boxplot above, and `warranty_months`. BIC
-goes one step further and drops `province`. It uses ten fewer parameters than the full model and
+goes one step further and drops `province`. It uses
+`r length(coef(full)) - length(coef(bic))` fewer parameters than the full model and
 predicts slightly better, so that is the one we carry forward. Collapsing the twelve makes into a
 "Premium / Mainstream" grouping cost R`r format(make_cost, big.mark = ",")` on the validation set,
 so the makes really do sit at different price levels, and with at least 81 cars each no level is
@@ -291,8 +293,8 @@ rand RMSE worse. The log scale treats a 5% miss on a R30,000 hatchback the same 
 R600,000 luxury car and RMSE in rand does not:
 `r {ee <- (valid$price - exp(predict(final, valid)) * exp(sigma2 / 2))^2; round(100 * sum(ee[valid$price >= quantile(valid$price, 0.75)]) / sum(ee))}`%
 of the squared error on the validation set sits in the dearest quarter of the cars, and eight
-coefficients, two of them estimated from under fifty training cars, add variance to exactly
-those cars.
+coefficients, the thinnest of them estimated from `r min(table(train$province))` training cars,
+add variance to exactly those cars.
 
 Dropping province outright would be the wrong lesson, and the pairwise comparisons say why.
 Bonferroni-adjusted pairwise $t$-tests on the residuals separate just

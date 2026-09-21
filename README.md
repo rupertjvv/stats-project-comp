@@ -13,8 +13,9 @@ GitHub's inline PDF viewer is unreliable, so if it does not load there is a
 ## Approach
 
 The model is judged on cars it has not seen, so the yardstick is root mean square error on a
-held out set rather than in sample fit. An 80/20 split with a fixed seed, and adjusted R squared
-reported alongside it as a sanity check.
+held out set rather than in sample fit. 15% is locked away first and opened once at the end, and
+what is left splits 80/20 into training and validation, all on a fixed seed. Adjusted R squared
+is reported alongside as a sanity check.
 
 **Price is modelled on the log scale.** Price is heavily right skewed, and its relationships
 with age and mileage both curve rather than run straight. Rather than guess at a fix, we fitted
@@ -32,17 +33,18 @@ something to the business too: it can stop recording it without hurting the esti
 
 **`warranty_months` earns its way back.** Selection ran before the curvature and interaction
 terms went in, and the leftover noise hid it. Asked again with the structure in place, it is
-worth about R230 on the validation error, so it goes back in. Once it is there `mileage^2` stops
+worth about R260 on the validation error, so it goes back in. Once it is there `mileage^2` stops
 paying for itself, since age and mileage correlate at 0.68 and the mileage curve was mostly age
 showing through.
 
 **`province` comes back as one dummy instead of eight.** All nine levels together make the rand
 error worse, even though the partial F test for them is emphatic, because eight coefficients
-estimated off as few as fifty cars add variance to the expensive cars that dominate the metric.
+estimated off as few as 43 cars add variance to the expensive cars that dominate the metric.
 Bonferroni adjusted pairwise comparisons separate only three of the thirty six province pairs,
 and Free State or Limpopo is the cheaper side of all three, so the signal is not nine provinces,
 it is that two of them are cheap. A single flag for those two is worth about R130 on the
-validation error, and with it in the model none of the thirty six pairs separate any more.
+validation error, and with it in the model none of the thirty six pairs separate any more. Which
+two provinces it names is the shakiest part, since Northern Cape sits just behind them.
 
 **The final model** is the BIC model plus `warranty_months`, the low price province flag, a
 quadratic term in age, and `segment` interacted with both age terms, with the log normal
@@ -62,7 +64,8 @@ predictions. On the raw price scale normality was rejected outright, so that is 
 transform. Collinearity is fine as well: the worst variance inflation factor is 4.28, under the
 usual guideline of 5.
 
-The most influential points are cars fifteen to twenty years old with over 330,000 km on them.
+The points that are both high leverage and outlying are twenty year old luxury cars with over
+330,000 km on them.
 We checked them one by one and they are plausible adverts rather than data entry errors, so they
 stay. The model is meant to be able to price cars like that, and dropping them would only
 flatter the fit.
