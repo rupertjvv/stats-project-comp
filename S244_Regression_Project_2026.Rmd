@@ -34,7 +34,15 @@ theme_set(theme_bw(base_size = 8))
 options(knitr.table.format = "latex",   # otherwise the tables become longtables and split
         knitr.kable.NA = "")            # leave a cell blank rather than printing NA
 rmse <- function(y, yhat) sqrt(mean((y - yhat)^2))
-kbl  <- function(x, ...) knitr::kable(x, booktabs = TRUE, linesep = "", ...)  # no gap every 5 rows
+# spell the headings out in the tables, the chunks keep the short names
+nice <- c(lillie.p = "Lilliefors p", adj.R2 = "adj. R2", trainRMSE = "training RMSE",
+          validRMSE = "validation RMSE", over30 = "mean over 30",
+          gain = "change in RMSE", wins = "wins of 30")
+kbl  <- function(x, ...) {
+  hit <- colnames(x) %in% names(nice)
+  if (any(hit)) colnames(x)[hit] <- nice[colnames(x)[hit]]
+  knitr::kable(x, booktabs = TRUE, linesep = "", ...)   # no gap every 5 rows
+}
 # RMSE in rand for a model fitted on log(price), back-transformed to the mean price
 score <- function(m, d) {
   s2 <- summary(m)$sigma^2
