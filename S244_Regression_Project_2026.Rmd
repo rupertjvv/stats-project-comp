@@ -415,9 +415,8 @@ Segment shifts the whole price level and `make` shifts it again within a segment
 break rather than a gradient: Audi, BMW and Mercedes-Benz sit within `r prem`% of each other and
 the next make down is a further `r nxt`% below them. Every row in the table is significant, every one
 points the way a buyer would expect, and the intervals are narrow enough to quote to a seller.
-Condition and history are worth real money: no service record costs about 16% against a full one
-and a reported accident about 10%, while the same car listed in Free State or Limpopo is about
-6% cheaper than elsewhere.
+Condition and history are worth real money, and the same car listed in Free State or Limpopo is
+about 6% cheaper than elsewhere.
 
 For the marketplace this turns into three things. **Pricing:** when a seller loads an advert the
 tool returns $\hat{\text{price}} = e^{\hat\eta}e^{\hat\sigma^2/2}$ as the recommended asking
@@ -425,7 +424,7 @@ price. **Flagging:** because the model is on the log scale, comparing an advert'
 prediction gives a straight percentage over- or under-price, which is the natural way to tell a
 buyer "this one is 20% above what comparable cars go for". What counts as "substantially" more
 expensive is set by a 95% prediction interval, which on the log scale back-transforms into a
-multiplicative band around the fitted price, so it widens in rand exactly where the market is
+multiplicative band around the median fit, so it widens in rand exactly where the market is
 dearest. **Data collection:** colour can come off the advert form without hurting the estimates,
 and province earns its place only as a single low-price flag rather than as nine separate levels.
 Effort belongs on age, mileage, segment, make, engine size, service history, accident history
@@ -434,16 +433,17 @@ and remaining warranty.
 ```{r interval}
 eg <- valid[1, ]                                   # a worked example for the flagging rule
 pi <- exp(predict(final, eg, interval = "prediction"))   # quantiles, so no sigma^2/2 here
-c(advertised = eg$price, lower = round(pi[2]), fitted = round(pi[1]), upper = round(pi[3]))
+c(advertised = eg$price, lower = round(pi[2]), median = round(pi[1]), upper = round(pi[3]))
 ```
 
 This car is advertised
 `r if (eg$price >= pi[2] && eg$price <= pi[3]) "inside its band, so the tool leaves it alone" else "outside its band, so the tool flags it"`.
-The band runs `r abs(round(100 * (pi[2] / pi[1] - 1)))`% below the fitted price to
-`r round(100 * (pi[3] / pi[1] - 1))`% above it: wide, and deliberately so, because it covers one
-individual car rather than the average of cars like it. It is also why the honest weakness of the
-model is the top of the market, where luxury cars have the widest residual spread and the same
-percentage band becomes the largest rand error.
+Exponentiating the endpoints keeps the 95% coverage, since quantiles survive a monotone transform,
+but centres the band on the *median*, `r sprintf("%.1f", 100 * (exp(sigma2 / 2) - 1))`% below the
+mean we quote as the asking price. It runs `r abs(round(100 * (pi[2] / pi[1] - 1)))`% below that
+centre to `r round(100 * (pi[3] / pi[1] - 1))`% above: wide because it covers one individual car,
+not the average of cars like it, and why the model's weakness is the top of the market, where
+luxury cars have the widest spread and the same percentage band is the largest rand error.
 
 # Final predictions
 
