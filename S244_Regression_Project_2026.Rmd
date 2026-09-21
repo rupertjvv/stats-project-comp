@@ -368,7 +368,7 @@ response is logged, a coefficient $\beta$ means a $100(e^{\beta}-1)\%$ change in
 one-unit increase in that predictor, with everything else held fixed.
 
 ```{r interp, echo=FALSE}
-co    <- summary(final)$coefficients
+co    <- summary(final)$coefficients; ci <- confint(final)
 terms <- c("service_historyNone", "service_historyPartial", "accident_historyYes",
            "engine_size", "transmissionManual", "seller_typePrivate", "previous_owners",
            "warranty_months", "low_provYes")
@@ -378,8 +378,11 @@ labs  <- c("No service history (vs full)", "Partial service history (vs full)",
            "Each extra previous owner", "Each extra year of warranty left",
            "Free State or Limpopo (vs elsewhere)")
 mult  <- c(rep(1, 7), 12, 1)                  # warranty is far easier to read per year
+pc    <- function(z) 100 * (exp(mult * z) - 1)
 kbl(data.frame(Factor = labs,
-               `Effect on price` = sprintf("%+.1f%%", 100 * (exp(mult * co[terms, 1]) - 1)),
+               `Effect on price` = sprintf("%+.1f%%", pc(co[terms, 1])),
+               `95% interval` = sprintf("(%+.1f%%, %+.1f%%)", pc(ci[terms, 1]),
+                                        pc(ci[terms, 2])),
                `p-value` = format.pval(co[terms, 4], digits = 2, eps = 1e-4),
                check.names = FALSE), row.names = FALSE)
 ```
@@ -390,8 +393,8 @@ years against 8.7% for a luxury car, and because that compounds the gap widens w
 twenty years a bakkie still holds 15% of its year-one price where a luxury car is down to 10%.
 Segment shifts the whole price level and `make` shifts it again within a segment, with a clear
 break rather than a gradient: Audi, BMW and Mercedes-Benz sit within 5% of each other and the
-next make down is a further 17% below them. Every row in the table is significant and every one
-points the way a buyer would expect.
+next make down is a further 17% below them. Every row in the table is significant, every one
+points the way a buyer would expect, and the intervals are narrow enough to quote to a seller.
 Condition and history are worth real money: no service record costs about 16% against a full one
 and a reported accident about 10%, while the same car listed in Free State or Limpopo is about
 6% cheaper than elsewhere.
