@@ -275,11 +275,11 @@ looked like a restatement of age, but among younger cars the months still on the
 great deal at any given age, and that variation is worth real money. `mileage^2` is a weaker case, and
 the table is the reason we say so: once warranty is in, dropping it is worth only
 R`r abs(tab["then - mileage^2", "gain"])` and wins
-`r tab["then - mileage^2", "wins"]` of the 30 splits, so the evidence will not carry a claim
-either way. We drop it because the curve in the top right panel of Figure 1 is largely age
-showing through, since age and mileage correlate at
-`r round(cor(cars$vehicle_age, cars$mileage), 2)`, and because it leaves age as the only variable
-carrying a quadratic.
+`r tab["then - mileage^2", "wins"]` of the 30 splits, so its contribution to prediction is
+negligible either way. We take the simpler model: the curve in the top right panel of Figure 1 is
+largely age showing through, since age and mileage correlate at
+`r round(cor(work$vehicle_age, work$mileage), 2)`, and dropping the term leaves age as the only
+variable carrying a quadratic.
 
 `province` is where in-sample significance and prediction pull against each other. The partial
 $F$-test for its eight dummies is emphatic
@@ -444,9 +444,11 @@ holdRMSE <- score(final, cars[hold, ])   # the 15% opened here for the first and
 c(train = score(final, train), validation = score(final, valid), holdout = holdRMSE)
 ```
 
-The holdout is the number to trust, at R`r format(holdRMSE, big.mark = ",")` against a median
-price of R`r format(round(median(cars$price)), big.mark = ",")`, because nothing in the selection
-saw those cars. It landed *below* training and validation, which does not mean the model does
-better on unseen data: rand RMSE is dominated by the dearest few cars and this 15% held fewer of
-them, the same single-split noise we scored the close calls over 30 splits to avoid. Either way
+Training and validation RMSE are both shown because the model has to be judged on each, and the
+gap between them is small, which is the sign it is not overfitting. The validation figure is what
+every choice in Section 3 was scored against, which is what a validation set is for. The holdout
+is a second read at R`r format(holdRMSE, big.mark = ",")` against a median price of
+R`r format(round(median(cars$price)), big.mark = ",")`, on cars none of the fitting or the
+comparisons used. It landed *below* both, which does not mean the model does better on unseen
+data: rand RMSE is dominated by the dearest few cars and this 15% held fewer of them. Either way
 it is accurate enough to be a useful starting suggestion and simple enough to explain to a seller.
