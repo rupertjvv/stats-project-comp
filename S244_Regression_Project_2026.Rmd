@@ -453,7 +453,7 @@ With the model chosen, we refit on all `r format(nrow(cars), big.mark = ",")` ca
 included, so the final coefficients use every observation available, then predict the test set.
 
 ```{r predict}
-group_name <- "ANOVA_Level"          # names both the column and the file, spaces as "_"
+group_name <- "Group_80"             # names both the column and the file, spaces as "_"
 final_all  <- lm(formula(final), data = cars)
 test <- flag(read.csv("resources/project_testdata.txt", stringsAsFactors = TRUE))
 pred <- exp(predict(final_all, test)) * exp(summary(final_all)$sigma^2 / 2)

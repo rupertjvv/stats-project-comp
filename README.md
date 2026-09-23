@@ -82,7 +82,7 @@ the levels are, not on the fact that there are a lot of them.
 |---|---|
 | `S244_Regression_Project_2026.Rmd` | The full analysis: EDA, model building, diagnostics, interpretation, predictions. Knits to PDF. |
 | `S244_Regression_Project_2026.pdf` | The knitted submission, within the 6 page limit. |
-| `ANOVA_Level.txt` | Test set predictions for the class competition, written out on knit. |
+| `Group_80.txt` | Test set predictions for the class competition, written out on knit. |
 | `resources/` | The project brief, the train and test data, and the course slides and practical scripts. |
 
 ## Reproducing it
