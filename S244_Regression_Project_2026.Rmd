@@ -273,25 +273,28 @@ coefficients with very few cars behind them.
 
 ## Re-checking the selection
 
-Selecting variables *before* adding curvature and interactions leaves a lot of noise in the
-residuals, and noise hides genuine predictors. So we asked the question again with the structure
-in place, on the 30 repeated splits.
+Selecting variables *before* adding curvature and interactions leaves noise in the residuals
+that can hide genuine predictors, so we asked again with the structure in place.
 
 ```{r recheck}
 f5w <- add(f5, "warranty_months")
 f6  <- update(f5w, ~ . - I(mileage^2))
-tab <- rbind("chosen so far"        = versus(f5, f5),
-             "+ warranty_months"    = versus(f5w, f5),   # each step against the one above
-             "then - mileage^2"     = versus(f6, f5w),
-             "+ province, 9 levels" = versus(add(f6, "province"), f6)); tab[1, -1] <- NA
 # which province pairs survive Bonferroni, on the residuals of the model above
 pv <- pairwise.t.test(residuals(lm(f6, train)), train$province,
                       p.adjust.method = "bonferroni")$p.value
-low <- c("Free State", "Limpopo")                       # the two those pairs name
-flag <- function(d) {
-  d$low_prov <- factor(d$province %in% low, c(FALSE, TRUE), c("No", "Yes")); d }
+low <- c("Free State", "Limpopo"); metro <- c("Gauteng", "Western Cape")  # cheap and dear sides
+flag <- function(d) { yn <- function(x) factor(x, c(FALSE, TRUE), c("No", "Yes"))
+  d$low_prov <- yn(d$province %in% low); d$metro_all <- yn(d$province %in% metro)
+  d$metro_main <- yn(d$metro_all == "Yes" & !d$make %in% c("Audi", "BMW", "Mercedes-Benz")); d }
 cars <- flag(cars); work <- flag(work); train <- flag(train); valid <- flag(valid)
-fin <- add(f6, "low_prov")
+f7  <- add(f6, "low_prov")                     # both metro rows are scored on top of this
+tab <- rbind("chosen so far"            = versus(f5, f5),
+             "+ warranty_months"        = versus(f5w, f5),   # each step against the one above
+             "then - mileage^2"         = versus(f6, f5w),
+             "+ province, 9 levels"     = versus(add(f6, "province"), f6),
+             "+ metro flag, all makes"  = versus(add(f7, "metro_all"), f7),
+             "+ metro flag, mainstream" = versus(add(f7, "metro_main"), f7)); tab[1, -1] <- NA
+fin <- add(f7, "metro_main")
 final <- lm(fin, data = train); sigma2 <- summary(final)$sigma^2
 kbl(tab)
 ```
@@ -307,39 +310,40 @@ top right panel of Figure 1 is largely age showing through, since age and mileag
 `r round(cor(work$vehicle_age, work$mileage), 2)`, and dropping the term leaves age as the only
 variable carrying a quadratic.
 
-`province` is where in-sample significance and prediction pull against each other. The partial
-$F$-test for its eight dummies is emphatic, and they do improve the fit on the log scale, yet the
-last row shows all nine levels making the rand RMSE worse. The log scale treats a 5% miss on a
-R30,000 hatchback the same as a 5% miss on a R600,000 luxury car and RMSE in rand does not:
+`province` is where in-sample significance and prediction pull against each other. Its eight
+dummies are emphatic on the partial $F$-test, yet the fourth row shows them making the rand RMSE
+worse. The log scale treats a 5% miss on a R30,000 hatchback the same as one on a R600,000
+luxury car and rand RMSE does not:
 `r {ee <- (valid$price - exp(predict(final, valid)) * exp(sigma2 / 2))^2; round(100 * sum(ee[valid$price >= quantile(valid$price, 0.75)]) / sum(ee))}`%
-of the squared error on the validation set sits in the dearest quarter of the cars, and eight
-coefficients, the thinnest of them estimated from `r min(table(train$province))` training cars,
-add variance to exactly those cars.
+of the squared validation error sits in the dearest quarter of the cars, and eight coefficients,
+the thinnest from `r min(table(train$province))` training cars, add variance to exactly those cars.
 
-Dropping province outright would be the wrong lesson, and the pairwise comparisons say why.
-Bonferroni-adjusted pairwise $t$-tests on the residuals separate just
-`r sum(pv < 0.05, na.rm = TRUE)` of the thirty-six pairs, with Free State or Limpopo the cheaper
-side of all three: the signal is not nine provinces, it is that two of them are cheap. One flag
-for those two carries that signal at an eighth of the cost, and with it in,
-`r {pv2 <- pairwise.t.test(residuals(final), train$province, p.adjust.method = "bonferroni")$p.value; k <- sum(pv2 < 0.05, na.rm = TRUE); if (k == 0) "no further pair differs" else paste(k, "further pairs differ")}`
-after the Bonferroni adjustment. The thirty splits cannot score the flag fairly, because they reuse the
-training cars that picked the two provinces, which is the data leakage the Chapter 4 notes warn
-about. On the validation set, which played no part in the choice, it costs
-R`r score(final, valid) - score(lm(f6, train), valid)` against leaving province out, inside the
-noise of one split, so the $F$-test decides, and it is emphatic ($p$ = `r signif(Fp(f6, fin), 2)`).
-Which two it names is the least settled part, with Northern Cape just behind them, so the flag is
-best read as a low-price group rather than a claim about those two provinces.
+Dropping province would be the wrong lesson. Bonferroni-adjusted pairwise $t$-tests on the
+residuals separate just `r sum(pv < 0.05, na.rm = TRUE)` of the thirty-six pairs, each setting
+Gauteng or the Western Cape above Free State or Limpopo: two cheap provinces and two dear ones,
+which two flags carry at a quarter of the cost. On every car the metro flag makes the RMSE
+worse, which points at the premium makes: pushing Audi, BMW and Mercedes-Benz up in the metros
+moves the cars that dominate the rand error, and on the mainstream makes alone the flag wins
+`r tab["+ metro flag, mainstream", "wins"]` of the 30 splits. With both flags in,
+`r {pv2 <- pairwise.t.test(residuals(final), train$province, p.adjust.method = "bonferroni")$p.value; k <- sum(pv2 < 0.05, na.rm = TRUE); if (k == 0) "no further pair differs" else paste(k, "further pairs differ")}`.
+The splits flatter both flags, since they reuse the training cars that picked the provinces, the
+data leakage Chapter 4 warns about, though the two metro rows share that bias. On the validation
+set, which played no part, the flags together
+`r {dv <- score(final, valid) - score(lm(f6, train), valid); paste0(if (dv > 0) "cost R" else "save R", format(abs(dv), big.mark = ","))}`
+against no province, inside the noise of one split, so the $F$-tests decide, and both are clear
+($p$ = `r signif(Fp(f6, f7), 2)` and `r signif(Fp(f7, fin), 2)`). Which provinces they name is
+the least settled part, so read them as a low-price group and a metro premium on everyday cars.
 
 That locks the model, at R`r format(score(final, train), big.mark = ",")` on training against
 R`r format(score(final, valid), big.mark = ",")` on validation, a
 `r round(100 * (score(final, valid) / score(final, train) - 1))`% gap that says it is not overfitting.
 
-```{r effect, echo=FALSE, fig.height=1.35, fig.cap="Fitted depreciation curve per segment for an otherwise identical Toyota (manual, petrol, 2.0\\,l, 100\\,000 km, full service history, no accident, two previous owners, dealership, no warranty, outside the low-price provinces). The curves cross, which no model without the interaction can do."}
+```{r effect, echo=FALSE, fig.height=1.35, fig.cap="Fitted depreciation curve per segment for an otherwise identical Toyota (manual, petrol, 2.0\\,l, 100\\,000 km, full service history, no accident, two previous owners, dealership, no warranty, advertised in KwaZulu-Natal). The curves cross, which no model without the interaction can do."}
 grid <- expand.grid(vehicle_age = 1:20, segment = levels(cars$segment),
                     make = "Toyota", mileage = 100000, transmission = "Manual",
                     fuel_type = "Petrol", engine_size = 2.0, service_history = "Full",
                     previous_owners = 2, accident_history = "No", low_prov = "No",
-                    seller_type = "Dealership", warranty_months = 0)
+                    metro_main = "No", seller_type = "Dealership", warranty_months = 0)
 grid$fit <- exp(predict(final, grid)) * exp(sigma2 / 2)
 # the depreciation figures quoted in Section 5, read straight off these curves
 dep  <- function(s) grid$fit[grid$segment == s]
@@ -353,7 +357,7 @@ ggplot(grid, aes(vehicle_age, fit, colour = segment)) + geom_line(linewidth = 0.
 
 # Checking the assumptions and diagnostics
 
-```{r diag, echo=FALSE, fig.height=1.6, fig.cap="Residuals scatter evenly about zero with no leftover curve and a roughly constant band, and the Q-Q plot sits on the line."}
+```{r diag, echo=FALSE, fig.height=1.6, fig.cap="Residuals show no leftover curve and a roughly constant band, and the Q-Q plot sits on the line."}
 rd <- data.frame(fit = fitted(final), r = rstandard(final))
 p1 <- ggplot(rd, aes(fit, r)) + geom_point(alpha = 0.15, size = 0.5) +
   geom_hline(yintercept = 0, colour = "red") +
@@ -366,7 +370,7 @@ ggarrange(p1, p2, ncol = 2)
 ```
 
 ```{r diagnum}
-vf <- vif(lm(add(base, "low_prov"), train))[, 3]^2   # GVIF^(1/(2 Df)) squared, the usual VIF scale
+vf <- vif(lm(add(base, "low_prov + metro_main"), train))[, 3]^2   # GVIF^(1/(2 Df)) squared
 round(c(lillie.p = lillie.test(rstandard(final))$p.value, max.VIF = max(vf),
         tapply(residuals(final), train$segment, sd)), 3)   # then residual spread by segment
 ```
@@ -391,14 +395,14 @@ out  <- abs(rstandard(final)) > 2                     # vertical outliers
 c(high_leverage = sum(lev), outliers = sum(out), both = sum(lev & out))
 ```
 
-`r sum(out)` cars have a standardised residual bigger than 2 in absolute value, which is
+`r sum(out)` cars have a standardised residual bigger than 2 in absolute value,
 `r round(100 * mean(out), 1)`% of the training set, close to the `r round(200 * pnorm(-2), 1)`%
-expected from normal residuals, so that is ordinary scatter and not bad data. No car comes near
+expected from normal residuals, so that is ordinary scatter, not bad data. No car comes near
 the very conservative $h_{ii} > 0.5$ of the notes (the largest is
 `r round(max(hatvalues(final)), 2)`), and only `r sum(lev & out)` cars are both high-leverage and
-outlying; we looked at those individually and they are
+outlying; checked one by one, they are
 `r min(train$vehicle_age[lev & out])`-year-old luxury cars with
-`r format(min(train$mileage[lev & out]), big.mark = ",")` km or more on them, unusual but plausible
+`r format(min(train$mileage[lev & out]), big.mark = ",")` km or more on them, plausible
 adverts rather than capture errors. Refitting without them moves the validation RMSE by
 R`r abs(score(lm(fin, train[!(lev & out), ]), valid) - score(final, valid))`, so we keep them: the
 marketplace has to price cars like these too.
@@ -409,20 +413,20 @@ The overall $F$-test rejects $H_0$ that all `r summary(final)$fstatistic[2]` slo
 (`r {ff <- summary(final)$fstatistic; sprintf("$F_{%d,%d} = %.0f$, $p < 2.2\\times 10^{-16}$", ff[2], ff[3], ff[1])}`),
 and the model explains `r round(100 * summary(final)$r.squared, 1)`% of the variation in log
 price, with a residual standard error of $\hat\sigma = `r round(sqrt(sigma2), 3)`$. Because the
-response is logged, a coefficient $\beta$ is the $100(e^{\beta}-1)\%$ change in price that a
-one-unit increase in that predictor is associated with, everything else held fixed.
+response is logged, a coefficient $\beta$ is the $100(e^{\beta}-1)\%$ change in price that goes
+with a one-unit increase in that predictor, all else fixed.
 
 ```{r interp, echo=FALSE}
 co    <- summary(final)$coefficients; ci <- confint(final)
 terms <- c("service_historyNone", "service_historyPartial", "accident_historyYes",
            "engine_size", "transmissionManual", "seller_typePrivate", "previous_owners",
-           "warranty_months", "low_provYes")
+           "warranty_months", "low_provYes", "metro_mainYes")
 labs  <- c("No service history (vs full)", "Partial service history (vs full)",
            "Accident reported (vs none)", "Engine size, per extra litre",
            "Manual (vs automatic)", "Private seller (vs dealership)",
            "Each extra previous owner", "Each extra year of warranty left",
-           "Free State or Limpopo (vs elsewhere)")
-mult  <- c(rep(1, 7), 12, 1)                  # warranty is far easier to read per year
+           "Free State or Limpopo (vs elsewhere)", "Mainstream make in Gauteng or W. Cape")
+mult  <- c(rep(1, 7), 12, 1, 1)               # warranty is far easier to read per year
 pc    <- function(z) 100 * (exp(mult * z) - 1)
 # the make ordering quoted below: spread across the premium three, then the step down
 mk    <- sort(c(Audi = 0, co[grep("^make", rownames(co)), 1]), decreasing = TRUE)
@@ -443,19 +447,19 @@ gap widens with age: by twenty years a bakkie still holds `r left("Bakkie")`% of
 price where a luxury car is down to `r left("Luxury")`%.
 Segment sets both the price level and the rate of loss, and `make` shifts the level within a segment, with a clear
 break rather than a gradient: Audi, BMW and Mercedes-Benz sit within `r prem`% of each other and
-the next make down is a further `r nxt`% below them. No interval in the table contains 0%, so every row is significant, every one
-points the way a buyer would expect, and the intervals are narrow enough to quote to a seller.
-Condition and history are worth real money, and the same car listed in Free State or Limpopo is
-about `r round(abs(100 * (exp(co["low_provYes", 1]) - 1)))`% cheaper than elsewhere.
+the next make down is a further `r nxt`% below them. No interval in the table contains 0%, and every one
+points the way a buyer would expect.
+Condition and history are worth real money, the same car listed in Free State or Limpopo is
+about `r round(abs(100 * (exp(co["low_provYes", 1]) - 1)))`% cheaper than elsewhere, and a
+mainstream car in Gauteng or the Western Cape about
+`r round(100 * (exp(co["metro_mainYes", 1]) - 1))`% dearer.
 
 For the marketplace this turns into three things. **Pricing:** when a seller loads an advert the
 tool returns $\hat{\text{price}} = e^{\hat y^*}e^{\hat\sigma^2/2}$ as the recommended asking
-price. **Flagging:** because the model is on the log scale, comparing an advert's price to its
-prediction gives a straight percentage over- or under-price, which is the natural way to tell a
-buyer "this one is 20% above what comparable cars go for". What counts as "substantially" more
-expensive is set by a 95% prediction interval, a percentage band that widens in rand where the
-market is dearest. **Data collection:** colour can come off the advert form without hurting the estimates,
-and province earns its place only as a single low-price flag rather than as nine separate levels.
+price. **Flagging:** on the log scale an advert's price against its prediction is a straight
+percentage, so the tool can tell a buyer "this one is 20% above comparable cars", and a 95%
+prediction interval sets what counts as "substantially" more expensive. **Data collection:** colour can come off the advert form without hurting the estimates,
+and province earns its place only as two flags rather than as nine separate levels.
 Effort belongs on age, mileage, segment, make, engine size, service history, accident history
 and remaining warranty.
 
@@ -474,8 +478,7 @@ Exponentiating the endpoints keeps the
 95% coverage, since quantiles survive a monotone transform, but centres both on the *median*,
 `r sprintf("%.1f", 100 * (exp(sigma2 / 2) - 1))`% below the mean we quote as the asking price.
 The prediction interval runs `r abs(round(100 * (pi[2] / pi[1] - 1)))`% below that centre to
-`r round(100 * (pi[3] / pi[1] - 1))`% above, wide because it covers one car, and widest in rand at
-the top of the market, where luxury cars spread most and the model is weakest.
+`r round(100 * (pi[3] / pi[1] - 1))`% above, wide because it covers a single car.
 
 # Final predictions
 
@@ -499,5 +502,4 @@ The holdout, scored as in the Chapter 4 notes on the model refitted to training 
 together, gives R`r format(holdRMSE, big.mark = ",")` against a median price of
 R`r format(round(median(cars$price)), big.mark = ",")`. It
 landed *below* the other two, which does not mean the model does better on unseen data: rand RMSE is
-dominated by the dearest few cars and this 15% held fewer of them. Either way it is accurate
-enough to be useful and simple enough to explain to a seller.
+dominated by the dearest few cars and this 15% held fewer of them.
