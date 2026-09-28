@@ -13,7 +13,7 @@ GitHub's inline PDF viewer is unreliable, so if it does not load there is a
 ## Approach
 
 The model is judged on cars it has not seen, so the yardstick is root mean square error on a
-held out set rather than in sample fit. 15% is locked away first and opened once at the end, and
+held out set rather than in sample fit. 15% is set aside first and only scored at the end, and
 what is left splits 80/20 into training and validation, all on a fixed seed. Adjusted R squared
 is reported alongside as a sanity check.
 
@@ -42,7 +42,8 @@ the rand error worse, even though the partial F test for them is emphatic, becau
 coefficients estimated off as few as 43 cars add variance to the expensive cars that dominate the
 metric. Bonferroni adjusted pairwise comparisons separate only three of the thirty six province
 pairs, and each one puts Gauteng or the Western Cape above Free State or Limpopo, so the signal is
-two dear provinces and two cheap ones. One flag marks Free State and Limpopo. The other marks
+two dear provinces and two cheap ones. One flag marks Free State and Limpopo, which Northern Cape
+joined later. The other marks
 Gauteng and the Western Cape, but only for the mainstream makes: on every car it makes the error
 worse, because pushing Audi, BMW and Mercedes-Benz up in the metros moves exactly the cars that
 dominate the metric. The repeated splits flatter both flags, since they reuse the training cars
@@ -55,8 +56,14 @@ correction applied on the back transform. Luxury cars depreciate differently to 
 which is what the interaction is there for. Nothing goes beyond a second-order term, which is as
 far as the project allows.
 
-Holdout RMSE is about R28,000 against a median price near R141,500, measured on 15% of the data
-that was locked away before any model was fitted.
+**Four refinements came after the first competition upload.** Northern Cape joins the cheap
+provinces, the metro premium roughly halves while a car is still under warranty, a log age term
+gives the first years a steeper drop, and an accident costs a luxury car more. They came out of a
+wider search on the same cars, so their p-values are only exploratory, but together they win 20
+of the 30 splits and save R834 on the validation set.
+
+Holdout RMSE is about R27,400 against a median price near R141,500. Earlier drafts were scored on
+that 15% too, so it is a final check rather than an untouched test.
 
 ## What was checked, and what was left alone
 
@@ -67,8 +74,8 @@ predictions. On the raw price scale normality was rejected outright, so that is 
 transform. Collinearity is fine as well: the worst variance inflation factor is 4.28, for engine size,
 just over the 4 where the course's guideline says to look closer and well short of 10.
 
-The points that are both high leverage and outlying are twenty year old luxury cars with over
-330,000 km on them.
+Of the points that are both high leverage and outlying, three are twenty year old luxury cars with
+over 330,000 km on them and one is a young luxury car with a reported accident.
 We checked them one by one and they are plausible adverts rather than data entry errors, so they
 stay. The model is meant to be able to price cars like that, and dropping them would only
 flatter the fit.
