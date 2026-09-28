@@ -37,24 +37,25 @@ worth about R260 on the validation error, so it goes back in. Once it is there `
 paying for itself, since age and mileage correlate at 0.68 and the mileage curve was mostly age
 showing through.
 
-**`province` comes back as one dummy instead of eight.** All nine levels together make the rand
-error worse, even though the partial F test for them is emphatic, because eight coefficients
-estimated off as few as 43 cars add variance to the expensive cars that dominate the metric.
-Bonferroni adjusted pairwise comparisons separate only three of the thirty six province pairs,
-and Free State or Limpopo is the cheaper side of all three, so the signal is not nine provinces,
-it is that two of them are cheap. A single flag for those two carries that for one coefficient
-instead of eight. It can't be scored on the repeated splits, because those reuse the training cars
-that picked the two provinces, and on the validation set it is within noise of leaving province
-out, so it stays on its F test. Which two provinces it names is the shakiest part, since Northern
-Cape sits just behind them.
+**`province` comes back as two flags instead of eight dummies.** All nine levels together make
+the rand error worse, even though the partial F test for them is emphatic, because eight
+coefficients estimated off as few as 43 cars add variance to the expensive cars that dominate the
+metric. Bonferroni adjusted pairwise comparisons separate only three of the thirty six province
+pairs, and each one puts Gauteng or the Western Cape above Free State or Limpopo, so the signal is
+two dear provinces and two cheap ones. One flag marks Free State and Limpopo. The other marks
+Gauteng and the Western Cape, but only for the mainstream makes: on every car it makes the error
+worse, because pushing Audi, BMW and Mercedes-Benz up in the metros moves exactly the cars that
+dominate the metric. The repeated splits flatter both flags, since they reuse the training cars
+that picked the provinces, and on the validation set the pair is within noise of leaving province
+out, so they stay on their F tests. Which provinces they name is the shakiest part of the model.
 
-**The final model** is the BIC model plus `warranty_months`, the low price province flag, a
-quadratic term in age, and `segment` interacted with both age terms, with the log normal
+**The final model** is the BIC model plus `warranty_months`, the two province flags, a quadratic
+term in age, and `segment` interacted with both age terms, with the log normal
 correction applied on the back transform. Luxury cars depreciate differently to budget ones,
 which is what the interaction is there for. Nothing goes beyond a second-order term, which is as
 far as the project allows.
 
-Holdout RMSE is about R27,850 against a median price near R141,500, measured on 15% of the data
+Holdout RMSE is about R28,000 against a median price near R141,500, measured on 15% of the data
 that was locked away before any model was fitted.
 
 ## What was checked, and what was left alone
