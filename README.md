@@ -42,9 +42,11 @@ error worse, even though the partial F test for them is emphatic, because eight 
 estimated off as few as 43 cars add variance to the expensive cars that dominate the metric.
 Bonferroni adjusted pairwise comparisons separate only three of the thirty six province pairs,
 and Free State or Limpopo is the cheaper side of all three, so the signal is not nine provinces,
-it is that two of them are cheap. A single flag for those two is worth about R130 on the
-validation error, and with it in the model none of the thirty six pairs separate any more. Which
-two provinces it names is the shakiest part, since Northern Cape sits just behind them.
+it is that two of them are cheap. A single flag for those two carries that for one coefficient
+instead of eight. It can't be scored on the repeated splits, because those reuse the training cars
+that picked the two provinces, and on the validation set it is within noise of leaving province
+out, so it stays on its F test. Which two provinces it names is the shakiest part, since Northern
+Cape sits just behind them.
 
 **The final model** is the BIC model plus `warranty_months`, the low price province flag, a
 quadratic term in age, and `segment` interacted with both age terms, with the log normal
@@ -52,7 +54,7 @@ correction applied on the back transform. Luxury cars depreciate differently to 
 which is what the interaction is there for. Nothing goes beyond a second-order term, which is as
 far as the project allows.
 
-Holdout RMSE is about R27,800 against a median price near R141,500, measured on 15% of the data
+Holdout RMSE is about R27,850 against a median price near R141,500, measured on 15% of the data
 that was locked away before any model was fitted.
 
 ## What was checked, and what was left alone
@@ -61,8 +63,8 @@ The residuals scatter evenly with no leftover curve, so linearity and constant v
 the log scale. The Q-Q plot lies on the line and a Lilliefors test does not reject normality at
 the 5% level, which means the t and F tests on the coefficients can be trusted and not only the
 predictions. On the raw price scale normality was rejected outright, so that is down to the log
-transform. Collinearity is fine as well: the worst variance inflation factor is 4.28, under the
-usual guideline of 5.
+transform. Collinearity is fine as well: the worst variance inflation factor is 4.28, for engine size,
+just over the 4 where the course's guideline says to look closer and well short of 10.
 
 The points that are both high leverage and outlying are twenty year old luxury cars with over
 330,000 km on them.
