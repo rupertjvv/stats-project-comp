@@ -279,8 +279,9 @@ nested <- sapply(splits, function(ix) { g <- learn(work[ix, ])
 c(mean_change = round(mean(nested)), wins = sum(nested < 0))
 ```
 
-Relearned this way, the flags still lower RMSE by R`r abs(round(mean(nested)))` on average and win
-`r sum(nested < 0)` of the 30 splits, so the gain is not an artefact of reusing the cars.
+Relearned this way, the grouped model still averages R`r abs(round(mean(nested)))` lower RMSE and wins
+`r sum(nested < 0)` of the 30 splits. That removes one source of leakage, but the strategy itself was
+chosen on these cars, so the estimate stays exploratory.
 
 ## Refining the model
 
@@ -326,16 +327,18 @@ kbl(ref)
 Together the four lower the average by R`r abs(ref["all four at once", "gain"])`, win
 `r ref["all four at once", "wins"]` of the 30 splits and save
 R`r format(score(lm(fin0, train), valid) - score(final, valid), big.mark = ",")` on the original
-validation split (joint $F$ p-value `r round(ref["all four at once", "F.p"], 3)`). The screen reused
-the same splits for `r length(cand)` tries, so these gains are exploratory. This is the final model:
+validation split (joint $F$ p-value `r round(ref["all four at once", "F.p"], 3)`). With
+`r length(cand)` tries on the same splits, these gains are exploratory. This is the final model:
 RMSE R`r format(score(final, train), big.mark = ",")` on training and
-R`r format(score(final, valid), big.mark = ",")` on validation, a
-`r round(100 * (score(final, valid) / score(final, train) - 1))`% gap that shows no heavy overfitting.
+R`r format(score(final, valid), big.mark = ",")` on validation. The
+`r round(100 * (score(final, valid) / score(final, train) - 1))`% gap is small, but after this much selection it cannot rule out overfitting.
 
-```{r effect, fig.height=1.2, fig.cap="Fitted age curves for otherwise identical Toyotas: each segment depreciates differently."}
-grid <- expand.grid(vehicle_age = 1:20, segment = levels(cars$segment), make = "Toyota", mileage = 100000, transmission = "Manual",
-                    fuel_type = "Petrol", engine_size = 2.0, service_history = "Full", previous_owners = 2, accident_history = "No",
-                    low3 = "No", metro_main = "No", metro_w = "No", lux_acc = "No", seller_type = "Dealership", warranty_months = 0)
+```{r effect, fig.height=1.2, fig.cap="Fitted price of an otherwise identical Toyota in each segment, at the median mileage and warranty for its age."}
+# a typical car of each age: median mileage and remaining warranty, since both fall away as a car ages
+typ  <- cars %>% group_by(vehicle_age) %>% summarise(mileage = median(mileage), warranty_months = median(warranty_months))
+grid <- merge(expand.grid(vehicle_age = 1:20, segment = levels(cars$segment), make = "Toyota", transmission = "Manual", fuel_type = "Petrol",
+                          engine_size = 2.0, service_history = "Full", previous_owners = 2, accident_history = "No", low3 = "No",
+                          metro_main = "No", metro_w = "No", lux_acc = "No", seller_type = "Dealership"), typ)   # sorted by age
 grid$fit <- exp(predict(final, grid)) * exp(sigma2 / 2)
 # the depreciation figures quoted in Section 5, read straight off these curves
 dep  <- function(s) grid$fit[grid$segment == s]
@@ -428,7 +431,8 @@ kbl(data.frame(Factor = labs, `Change in price` = sprintf("%+.1f%%", pc(co[terms
     row.names = FALSE)
 ```
 
-From Figure 2, a bakkie loses about `r rate("Bakkie")`% of its value a year over its first five
+Figure 2 follows a typical car, whose mileage climbs and warranty runs out as it ages. On that
+path a bakkie loses about `r rate("Bakkie")`% of its value a year over its first five
 years, against `r rate("Luxury")`% for a luxury car. Because the loss compounds, the gap grows:
 after twenty years a bakkie keeps `r left("Bakkie")`% of its year-one price and a luxury car only
 `r left("Luxury")`%. The three premium makes are within `r prem`% of each other, and the next make
@@ -457,7 +461,7 @@ round(100 * c(all = mean(inside), tapply(inside, valid$segment, mean)), 1)   # c
 A flag is only as good as its interval. On the validation set the 95% prediction interval covers
 `r round(100 * mean(inside), 1)`% of adverts but only `r round(100 * mean(inside[valid$segment == "Luxury"]), 1)`%
 of the `r sum(valid$segment == "Luxury")` luxury cars, a rough figure from a small group that matches
-the wider luxury spread in Section 4, so the tool should be slower to flag a luxury car.
+the wider luxury spread in Section 4. For luxury cars the flag is not yet a calibrated 95% rule.
 
 # Final predictions
 
@@ -483,8 +487,7 @@ other two mostly by chance in which dear cars it drew; we looked at it earlier, 
 
 # Conclusion
 
-Our final model is a log-price regression with a depreciation curve per segment, the makes,
-condition and history, remaining warranty and three province flags. It predicts
-an unseen car's price with an RMSE of R`r format(score(final, valid), big.mark = ",")`, about
+Our log-price model, with a depreciation curve per segment, predicts an unseen car's price with an
+RMSE of R`r format(score(final, valid), big.mark = ",")`, about
 `r round(100 * score(final, valid) / mean(valid$price))`% of the average validation price. Its
-largest errors are on expensive luxury cars, so its suggestions and flags need most care there.
+largest errors are on expensive luxury cars, where its suggestions need most care.
