@@ -50,12 +50,11 @@ squares each error, so large misses count for more than small ones, which suits 
 badly wrong price on a dear car does the most harm. We choose between models on RMSE first, use
 significance tests for close calls, and report adjusted $R^2$ as an in-sample check.
 
-```{r setup, results="hide", warning=FALSE}
+```{r setup, include=FALSE}
 knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE, fig.align = "center", out.width = "79%", dev = "png", dpi = 300)
 suppressPackageStartupMessages({ library(dplyr); library(ggplot2); library(ggpubr); library(scales); library(car); library(nortest) })
 theme_set(theme_bw(base_size = 8))
 options(knitr.table.format = "latex", knitr.kable.NA = "")   # tables that do not split, blank cells rather than NA
-rmse <- function(y, yhat) sqrt(mean((y - yhat)^2))
 # readable column names in the tables, and p-values to two figures
 nice <- c(lillie.p = "Lilliefors p", adj.R2 = "adj. R2", trainRMSE = "training RMSE", validRMSE = "validation RMSE",
           over30 = "mean over 30", gain = "change in RMSE", wins = "wins of 30", F.p = "partial F p")
@@ -63,6 +62,11 @@ kbl  <- function(x, ...) { x <- as.data.frame(x); p <- !is.null(x$F.p)
   if (p) x$F.p <- ifelse(is.na(x$F.p), NA, format.pval(x$F.p, digits = 2, eps = 1e-4))
   names(x) <- ifelse(names(x) %in% names(nice), nice[names(x)], names(x))
   knitr::kable(x, booktabs = TRUE, linesep = "", align = if (p) "r", ...) }
+```
+
+```{r load}
+# packages (dplyr, ggplot2, ggpubr, scales, car, nortest) and table formatting load in a hidden chunk
+rmse <- function(y, yhat) sqrt(mean((y - yhat)^2))
 # rand RMSE for a model fitted on log(price), back-transformed to the mean price
 vr    <- function(m, d) rmse(d$price, exp(predict(m, d)) * exp(summary(m)$sigma^2 / 2))
 score <- function(m, d) round(vr(m, d))
@@ -182,8 +186,8 @@ least `r min(table(cars$make))` cars, although one split cannot settle the quest
 
 ## Adding curvature and an interaction
 
-Next come the curves from Figure 1: squared terms for age and mileage, then `segment` interacted
-with the age terms, each step compared with the one before.
+Next we add the curves from Figure 1: squared terms for age and mileage, then `segment` interacted
+with the age terms, comparing each step with the one before.
 
 ```{r compare}
 base <- log(price) ~ make + segment + vehicle_age + mileage + transmission + fuel_type +
@@ -377,7 +381,7 @@ round(c(lillie.p = normal_p, max.VIF = max(vf), seg_sd), 3)
 The residuals show no leftover curve, the Q-Q plot is close to straight, and Lilliefors does not
 reject normality at 5% ($p$ = `r round(normal_p, 2)`). Luxury residuals are about
 `r round(100 * (seg_sd["Luxury"] / mean(seg_sd[names(seg_sd) != "Luxury"]) - 1))`% more spread out
-than the rest, so constant variance is weaker there. The third panel shows it in rand: prices follow
+than the rest, so constant variance is weaker there (Section 5 adjusts the interval for this). The third panel shows it in rand: prices follow
 the line with no bend, and the spread grows with price, mostly among luxury cars, as a constant
 percentage error should. Separate adverts support independent errors. On an additive version of the
 model the largest VIF is `` `r names(which.max(vf))` `` at `r round(max(vf), 1)`, just above the
@@ -446,21 +450,28 @@ and every interval and p-value here comes after model selection, so they are exp
 The model does three jobs for the marketplace. **Pricing:** when a seller creates an advert, the
 tool suggests $\hat{\text{price}} = e^{\hat y^*}e^{\hat\sigma^2/2}$. **Flagging:** on the log scale
 the gap between an advert's price and its prediction is a percentage, so the tool can tell a buyer
-"this car is 20% above comparable cars", and a 95% prediction interval sets what counts as
-substantially more expensive. **Data collection:** colour showed no predictive benefit, so it is a
+"this car is 20% above comparable cars", and a 95% prediction interval, checked below, sets what
+counts as substantially more expensive. **Data collection:** colour showed no predictive benefit, so it is a
 candidate to leave off the form, and province matters only through a few broad groups; the fields
 worth getting right are age, mileage, segment, make, engine size, history and remaining warranty.
 
 ```{r interval}
-piv <- exp(predict(final, valid, interval = "prediction"))   # quantiles, so no sigma^2/2 here
-inside <- valid$price >= piv[, "lwr"] & valid$price <= piv[, "upr"]
-round(100 * c(all = mean(inside), tapply(inside, valid$segment, mean)), 1)   # coverage in %
+# coverage of the 95% prediction interval on the 30 splits: pooled sigma against each segment's own spread
+cover <- function(m, va, s) { p <- predict(m, va, se.fit = TRUE)
+  abs(log(va$price) - p$fit) <= qt(0.975, m$df.residual) * sqrt(p$se.fit^2 + s^2) }
+cov30 <- 100 * rowMeans(sapply(splits, function(ix) { tr <- work[ix, ]; va <- work[-ix, ]; m <- lm(fin, tr)
+  s <- sqrt(tapply(residuals(m)^2, tr$segment, sum) / (table(tr$segment) - 1))[as.character(va$segment)]
+  a <- cover(m, va, summary(m)$sigma); b <- cover(m, va, s); l <- va$segment == "Luxury"
+  c(pooled_all = mean(a), pooled_luxury = mean(a[l]), segment_all = mean(b), segment_luxury = mean(b[l])) }))
+round(cov30, 1)
 ```
 
-A flag is only as good as its interval. On the validation set the 95% prediction interval covers
-`r round(100 * mean(inside), 1)`% of adverts but only `r round(100 * mean(inside[valid$segment == "Luxury"]), 1)`%
-of the `r sum(valid$segment == "Luxury")` luxury cars, a rough figure from a small group that matches
-the wider luxury spread in Section 4. For luxury cars the flag is not yet a calibrated 95% rule.
+A flag is only as good as its interval. Over the 30 splits the pooled 95% prediction interval covers
+`r round(cov30["pooled_all"], 1)`% of listings but only `r round(cov30["pooled_luxury"], 1)`% of luxury
+cars, the wider luxury spread from Section 4 showing up. Using each segment's own residual spread in
+place of the pooled $\hat\sigma$ lifts luxury coverage to `r round(cov30["segment_luxury"], 1)`% and
+leaves overall coverage at `r round(cov30["segment_all"], 1)`%, so the flag should use segment-specific
+intervals.
 
 # Final predictions
 
@@ -477,12 +488,16 @@ holdRMSE <- score(lm(fin, data = work), cars[hold, ])   # the model refitted wit
 c(train = score(final, train), validation = score(final, valid), holdout = holdRMSE)
 ```
 
-On the model refitted without it (Chapter 4), the holdout RMSE is R`r format(holdRMSE, big.mark = ",")`
-against a median price of R`r format(round(median(cars$price)), big.mark = ",")`, lower than the
-other two mostly by chance in which dear cars it drew; we looked at it earlier, so it is a sanity check.
+Refitted without the holdout (Chapter 4), the model scores R`r format(holdRMSE, big.mark = ",")` on it,
+against a median price of R`r format(round(median(cars$price)), big.mark = ",")`. That is lower than the
+other two mostly because of which dear cars the holdout happened to draw, and since we looked at it
+during development it is a sanity check, not a fresh test.
 
 # Conclusion
 
-On the repeatedly used validation split our model has an RMSE of R`r format(score(final, valid), big.mark = ",")`,
-`r round(100 * score(final, valid) / mean(valid$price))`% of the average price, an exploratory estimate for new
-listings. Its largest errors are on dear luxury cars, where its suggestions need most care.
+The final model is a log-price regression with segment-specific depreciation, the individual makes,
+condition and history, remaining warranty and three province flags. On the repeatedly used
+validation split its RMSE is R`r format(score(final, valid), big.mark = ",")`, about
+`r round(100 * score(final, valid) / mean(valid$price))`% of the average price, an exploratory
+estimate for new listings. Its largest errors are on dear luxury cars, so the tool should flag
+listings with segment-specific intervals, which restore close to 95% coverage there.
