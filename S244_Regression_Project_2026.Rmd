@@ -333,9 +333,9 @@ RMSE R`r format(score(final, train), big.mark = ",")` on training and
 R`r format(score(final, valid), big.mark = ",")` on validation. The
 `r round(100 * (score(final, valid) / score(final, train) - 1))`% gap is small, but after this much selection it cannot rule out overfitting.
 
-```{r effect, fig.height=1.2, fig.cap="Fitted price of an otherwise identical Toyota in each segment, at the median mileage and warranty for its age."}
-# a typical car of each age: median mileage and remaining warranty, since both fall away as a car ages
-typ  <- cars %>% group_by(vehicle_age) %>% summarise(mileage = median(mileage), warranty_months = median(warranty_months))
+```{r effect, fig.height=1.2, fig.cap="Fitted asking price of hypothetical Toyota listings of each age, at the median training mileage and warranty for that age."}
+# hypothetical listings at each age: median training mileage and warranty, since both change with age
+typ  <- train %>% group_by(vehicle_age) %>% summarise(mileage = median(mileage), warranty_months = median(warranty_months))
 grid <- merge(expand.grid(vehicle_age = 1:20, segment = levels(cars$segment), make = "Toyota", transmission = "Manual", fuel_type = "Petrol",
                           engine_size = 2.0, service_history = "Full", previous_owners = 2, accident_history = "No", low3 = "No",
                           metro_main = "No", metro_w = "No", lux_acc = "No", seller_type = "Dealership"), typ)   # sorted by age
@@ -431,16 +431,15 @@ kbl(data.frame(Factor = labs, `Change in price` = sprintf("%+.1f%%", pc(co[terms
     row.names = FALSE)
 ```
 
-Figure 2 follows a typical car, whose mileage climbs and warranty runs out as it ages. On that
-path a bakkie loses about `r rate("Bakkie")`% of its value a year over its first five
-years, against `r rate("Luxury")`% for a luxury car. Because the loss compounds, the gap grows:
-after twenty years a bakkie keeps `r left("Bakkie")`% of its year-one price and a luxury car only
-`r left("Luxury")`%. The three premium makes are within `r prem`% of each other, and the next make
-is `r nxt`% cheaper. The same car sells for about `r round(abs(100 * (exp(co["low3Yes", 1]) - 1)))`% less in Free State, Limpopo or
-the Northern Cape, and a mainstream car for about
-`r round(100 * (exp(co["metro_mainYes", 1]) - 1))`% more in Gauteng or the Western Cape, or about
-`r round(100 * (exp(co["metro_mainYes", 1] + co["metro_wYes", 1]) - 1))`% more while still under
-warranty.
+Figure 2 compares hypothetical listings of different ages at the median mileage and warranty for
+each age, not one car followed over time. Along that profile the fitted asking price of a bakkie falls about `r rate("Bakkie")`% a year over the first five years, against
+`r rate("Luxury")`% for a luxury car, and at twenty years it is `r left("Bakkie")`% of the one-year
+price for a bakkie and `r left("Luxury")`% for a luxury car. The three premium makes are within `r prem`% of each other, and the next make
+is `r nxt`% cheaper. Listings with otherwise identical characteristics have fitted asking prices about
+`r round(abs(100 * (exp(co["low3Yes", 1]) - 1)))`% lower in Free State, Limpopo or the Northern Cape,
+and mainstream listings about `r round(100 * (exp(co["metro_mainYes", 1]) - 1))`% higher in Gauteng
+or the Western Cape (about `r round(100 * (exp(co["metro_mainYes", 1] + co["metro_wYes", 1]) - 1))`%
+under warranty); these are associations, not causes.
 `r if (length(uncertain) == 1) paste0("Only the interval for \"", tolower(labs[terms == uncertain]), "\" contains zero") else paste(length(uncertain), "intervals contain zero")`,
 and every interval and p-value here comes after model selection, so they are exploratory.
 
@@ -465,12 +464,9 @@ the wider luxury spread in Section 4. For luxury cars the flag is not yet a cali
 
 # Final predictions
 
-With the model chosen, we refit it on all `r format(nrow(cars), big.mark = ",")` cars, holdout
-included, and predict the test set.
-
 ```{r predict}
 group_name <- "Group_80"             # names both the column and the file, spaces as "_"
-final_all  <- lm(formula(final), data = cars)
+final_all  <- lm(formula(final), data = cars)   # refit on every car, holdout included
 test <- more(flag(read.csv("resources/project_testdata.txt", stringsAsFactors = TRUE)))
 pred <- exp(predict(final_all, test)) * exp(summary(final_all)$sigma^2 / 2)
 # predict() must keep every supplied row in its original order
@@ -487,7 +483,6 @@ other two mostly by chance in which dear cars it drew; we looked at it earlier, 
 
 # Conclusion
 
-Our log-price model, with a depreciation curve per segment, predicts an unseen car's price with an
-RMSE of R`r format(score(final, valid), big.mark = ",")`, about
-`r round(100 * score(final, valid) / mean(valid$price))`% of the average validation price. Its
-largest errors are on expensive luxury cars, where its suggestions need most care.
+On the repeatedly used validation split our model has an RMSE of R`r format(score(final, valid), big.mark = ",")`,
+`r round(100 * score(final, valid) / mean(valid$price))`% of the average price, an exploratory estimate for new
+listings. Its largest errors are on dear luxury cars, where its suggestions need most care.
