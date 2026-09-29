@@ -20,8 +20,9 @@ is reported alongside as a sanity check.
 **Price is modelled on the log scale.** Price is heavily right skewed, and its relationships
 with age and mileage both curve rather than run straight. Rather than guess at a fix, we fitted
 the same mean function under a Box-Cox transformation across the grid the course uses, lambda in
-{2, 1, 0.5, 0, -1}, and compared them on the Lilliefors test, adjusted R squared and validation
-RMSE. The log wins on all three, and it is the only one where normality is not rejected. It also
+{2, 1, 0.5, 0, -1}, and compared them on the Lilliefors test and validation RMSE in rand, since
+adjusted R squared does not compare across response scales. The log wins on both, and it is the
+only one where normality is not rejected. It also
 straightens the age and mileage curves, evens out the error spread, and stops the model
 predicting a negative price.
 
@@ -33,7 +34,7 @@ something to the business too: it can stop recording it without hurting the esti
 
 **`warranty_months` earns its way back.** Selection ran before the curvature and interaction
 terms went in, and the leftover noise hid it. Asked again with the structure in place, it is
-worth about R260 on the validation error, so it goes back in. Once it is there `mileage^2` stops
+worth about R260 averaged over thirty validation splits, so it goes back in. Once it is there `mileage^2` stops
 paying for itself, since age and mileage correlate at 0.68 and the mileage curve was mostly age
 showing through.
 
@@ -57,7 +58,7 @@ which is what the interaction is there for. Nothing goes beyond a second-order t
 far as the project allows.
 
 **Four refinements came after the first competition upload.** Northern Cape joins the cheap
-provinces, the metro premium roughly halves while a car is still under warranty, a log age term
+provinces, the metro premium drops from about 6% to about 2% while a car is still under warranty, a log age term
 gives the first years a steeper drop, and an accident costs a luxury car more. They came out of a
 wider search on the same cars, so their p-values are only exploratory, but together they win 20
 of the 30 splits and save R834 on the validation set.
@@ -67,12 +68,13 @@ that 15% too, so it is a final check rather than an untouched test.
 
 ## What was checked, and what was left alone
 
-The residuals scatter evenly with no leftover curve, so linearity and constant variance hold on
-the log scale. The Q-Q plot lies on the line and a Lilliefors test does not reject normality at
-the 5% level, which means the t and F tests on the coefficients can be trusted and not only the
-predictions. On the raw price scale normality was rejected outright, so that is down to the log
-transform. Collinearity is fine as well: the worst variance inflation factor is 4.28, for engine size,
-just over the 4 where the course's guideline says to look closer and well short of 10.
+The residuals show no leftover curve on the log scale. The Q-Q plot is close to the line and a
+Lilliefors test does not reject normality at the 5% level, where on the raw price scale it was
+rejected outright, so that is down to the log transform. The spread is not quite even: luxury
+cars scatter about 29% wider than the rest, so a prediction interval on one pooled sigma runs a
+little narrow for them. The p-values come after a lot of selection on the same cars, so we treat
+them as exploratory. The worst variance inflation factor is 4.29, for engine size, just over the
+4 where the course's guideline says to look closer and well short of 10.
 
 Of the points that are both high leverage and outlying, three are twenty year old luxury cars with
 over 330,000 km on them and one is a young luxury car with a reported accident.
