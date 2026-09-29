@@ -300,8 +300,11 @@ mainstream cars; their post-selection $F$ p-values are exploratory.
 
 ## Refining the model
 
-A wider search on the same cars suggested four refinements to this model. Since it saw every car
-in `work`, these comparisons are exploratory.
+We then scored about a hundred further candidates on repeated random validation splits of the
+same cars: other province groupings, the flags crossed with warranty, age and segment, log and
+squared forms of the numeric terms, and more segment interactions. Four lowered RMSE and have a
+plain reading, and they are tested one at a time below. Since the search saw every car in `work`,
+these comparisons are exploratory.
 
 ```{r refine}
 more <- function(d) { yn <- function(x) factor(x, c(FALSE, TRUE), c("No", "Yes"))
@@ -497,3 +500,12 @@ c(train = score(final, train), validation = score(final, valid), holdout = holdR
 The holdout, scored on the model refitted without it (Chapter 4), gives R`r format(holdRMSE, big.mark = ",")`
 against a median price of R`r format(round(median(cars$price)), big.mark = ",")`. It is *below* the other two
 mostly by luck in which dear cars it drew, and we looked at it during development, so it is a check, not an independent test.
+
+# Conclusion
+
+A log-price model with segment-specific depreciation curves, the individual makes, condition and
+history, remaining warranty and three province flags predicts an unseen car's price with an RMSE of
+R`r format(score(final, valid), big.mark = ",")`, about
+`r round(100 * score(final, valid) / mean(valid$price))`% of the average validation price. Its
+largest errors fall on dear luxury cars, where the spread is widest, so the tool's price
+suggestions and flags deserve the most caution there.
