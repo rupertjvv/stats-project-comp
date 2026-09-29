@@ -308,8 +308,8 @@ mainstream cars; their post-selection $F$ p-values are exploratory.
 
 ## Refining the model
 
-The first competition upload used the preceding model. A wider search on the same cars suggested
-four refinements. Since it saw every car in `work`, these comparisons are exploratory.
+A wider search on the same cars suggested four refinements to this model. Since it saw every car
+in `work`, these comparisons are exploratory.
 
 ```{r refine}
 more <- function(d) { yn <- function(x) factor(x, c(FALSE, TRUE), c("No", "Yes"))
