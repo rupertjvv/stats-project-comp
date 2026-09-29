@@ -16,7 +16,7 @@ header-includes:
   - \setlength{\abovetopsep}{3pt}      # tables were sitting flush against the text
   - \setlength{\belowbottomsep}{6pt}   # the gap under the bottom rule is the one that showed
   - \usepackage{fancyvrb}
-  - \fvset{fontsize=\scriptsize}     # show the full analysis within six pages
+  - \fvset{fontsize=\fontsize{7.5}{8.5}\selectfont}   # keep the visible analysis readable within six pages
   - \setlength{\topsep}{2pt}         # default gap around every code and output block
   - \setlength{\partopsep}{0pt}      # is most of a line each, and there are a lot of them
   - \usepackage{setspace}
@@ -64,7 +64,7 @@ kbl  <- function(x, ...) { x <- as.data.frame(x); p <- !is.null(x$F.p)
   knitr::kable(x, booktabs = TRUE, linesep = "", align = if (p) "r", ...) }
 ```
 
-```{r load}
+```{r data-and-metrics}
 # packages (dplyr, ggplot2, ggpubr, scales, car, nortest) and table formatting load in a hidden chunk
 rmse <- function(y, yhat) sqrt(mean((y - yhat)^2))
 # rand RMSE for a model fitted on log(price), back-transformed to the mean price
@@ -75,13 +75,20 @@ cars <- read.csv("resources/project_traindata.txt", stringsAsFactors = TRUE)
 cars <- cars %>% select(-listing_id, -model_year)
 ```
 
+```{r preliminary-exploration, include=FALSE}
+# check every variable before keeping only the plots that shape the model
+summary(cars)
+sapply(cars, function(x) sum(is.na(x)))
+lapply(cars[vapply(cars, is.factor, logical(1))], table)
+```
+
 There are `r format(nrow(cars), big.mark = ",")` cars and no missing values. In Figure 1, price
 is strongly right-skewed, so we test a transformation (Section 3.1), and the few very dear cars will
 dominate a rand RMSE. Price drops fast in the first years and then levels off, with a different
 curve for each segment, so we try a squared age term and a segment by age interaction (Section 3.3). Colour hardly moves price
 (one-way ANOVA, $p$ = `r round(anova(lm(log(price) ~ colour, cars))[1, "Pr(>F)"], 2)`).
 
-```{r eda, fig.height=1.6, fig.width=7.5, out.width="100%", fig.cap="Price distribution, smoothed age curves by segment, and price by colour on a log scale."}
+```{r eda, echo=FALSE, fig.height=1.5, fig.width=7.5, out.width="100%", fig.cap="Price distribution, smoothed age curves by segment, and price by colour on a log scale."}
 g1 <- ggplot(cars, aes(price)) + geom_histogram(bins = 40, fill = "steelblue") +
   scale_x_continuous(labels = label_number(scale = 1e-3, suffix = "k")) +
   labs(x = "price (R)", y = NULL)
@@ -200,9 +207,12 @@ f5 <- add(f4, "segment:I(vehicle_age^2)")  # whole depreciation curve differs
 steps <- list("additive" = base, "+ age^2" = f2, "+ mileage^2" = f3,
               "+ segment:age" = f4, "+ segment:age^2" = f5)
 fits  <- lapply(steps, lm, data = train)
-cmp <- data.frame(Terms = sapply(fits, function(m) length(coef(m)) - 1), adj.R2 = round(sapply(fits, function(m) summary(m)$adj.r.squared), 4),
-                  trainRMSE = sapply(fits, score, train), validRMSE = sapply(fits, score, valid),
-                  over30 = sapply(steps, function(f) round(mean(rmse30(f)))), F.p = c(NA, mapply(Fp, steps[-5], steps[-1])))  # each on the one above
+cmp <- data.frame(
+  Terms = sapply(fits, function(m) length(coef(m)) - 1),
+  adj.R2 = round(sapply(fits, function(m) summary(m)$adj.r.squared), 4),
+  trainRMSE = sapply(fits, score, train), validRMSE = sapply(fits, score, valid),
+  over30 = sapply(steps, function(f) round(mean(rmse30(f)))),
+  F.p = c(NA, mapply(Fp, steps[-5], steps[-1])))  # each on the one above
 ms <- versus(add(f5, "make:segment"), f5)   # the next step, not taken
 kbl(cmp)
 ```
@@ -301,12 +311,16 @@ more <- function(d) { yn <- function(x) factor(x, c(FALSE, TRUE), c("No", "Yes")
 cars <- more(cars); work <- more(work); train <- more(train); valid <- more(valid)
 cand <- c("low3 - low_prov", "metro_w", "lux_acc", "has_w", "log(vehicle_age)", "log(mileage)", "log(engine_size)",
   "I(engine_size^2)", "I(warranty_months^2)", "I(previous_owners^2)", "vehicle_age:mileage", "make:vehicle_age",
-  outer(c("low_prov", "metro_main", "metro_all"), c("warranty_months", "vehicle_age", "segment", "has_w", "mileage"), paste, sep = ":"),
+  outer(c("low_prov", "metro_main", "metro_all"),
+        c("warranty_months", "vehicle_age", "segment", "has_w", "mileage"), paste, sep = ":"),
   paste0("segment:", c("mileage", "engine_size", "transmission", "fuel_type", "service_history", "accident_history",
                        "seller_type", "previous_owners", "warranty_months")), "accident_history:vehicle_age",
-  "accident_history:make", "service_history:vehicle_age", "service_history:mileage", "fuel_type:engine_size", "transmission:engine_size")
+  "accident_history:make", "service_history:vehicle_age", "service_history:mileage",
+  "fuel_type:engine_size", "transmission:engine_size")
 b0  <- rmse30(fin0)
-scr <- t(sapply(cand, function(t) { d <- rmse30(add(fin0, t)) - b0; c(gain = round(mean(d)), wins = sum(d < 0)) }))
+scr <- t(sapply(cand, function(t) {
+  d <- rmse30(add(fin0, t)) - b0
+  c(gain = round(mean(d)), wins = sum(d < 0)) }))
 head(scr[order(scr[, "gain"]), ], 5)    # the five that lower RMSE most
 ```
 
@@ -337,10 +351,12 @@ RMSE R`r format(score(final, train), big.mark = ",")` on training and
 R`r format(score(final, valid), big.mark = ",")` on validation. The
 `r round(100 * (score(final, valid) / score(final, train) - 1))`% gap is small, but after this much selection it cannot rule out overfitting.
 
-```{r effect, fig.height=1.2, fig.cap="Fitted asking price of hypothetical Toyota listings of each age, at the median training mileage and warranty for that age."}
+```{r effect, fig.height=1.1, fig.cap="Fitted asking price of hypothetical Toyota listings of each age, at the median training mileage and warranty for that age."}
 # hypothetical listings at each age: median training mileage and warranty, since both change with age
-typ  <- train %>% group_by(vehicle_age) %>% summarise(mileage = median(mileage), warranty_months = median(warranty_months))
-grid <- merge(expand.grid(vehicle_age = 1:20, segment = levels(cars$segment), make = "Toyota", transmission = "Manual", fuel_type = "Petrol",
+typ  <- train %>% group_by(vehicle_age) %>%
+  summarise(mileage = median(mileage), warranty_months = median(warranty_months))
+grid <- merge(expand.grid(vehicle_age = 1:20, segment = levels(cars$segment), make = "Toyota",
+                          transmission = "Manual", fuel_type = "Petrol",
                           engine_size = 2.0, service_history = "Full", previous_owners = 2, accident_history = "No", low3 = "No",
                           metro_main = "No", metro_w = "No", lux_acc = "No", seller_type = "Dealership"), typ)   # sorted by age
 grid$fit <- exp(predict(final, grid)) * exp(sigma2 / 2)
@@ -356,7 +372,7 @@ ggplot(grid, aes(vehicle_age, fit, colour = segment)) + geom_line(linewidth = 0.
 
 # Checking the assumptions and diagnostics
 
-```{r diag, fig.height=1.45, fig.width=7.5, out.width="100%", fig.cap="Residuals against fitted values, normal Q-Q plot, and validation prices against predictions."}
+```{r diag, fig.height=1.35, fig.width=7.5, out.width="100%", fig.cap="Residuals against fitted values, normal Q-Q plot, and validation prices against predictions."}
 rd <- data.frame(fit = fitted(final), r = rstandard(final))
 p1 <- ggplot(rd, aes(fit, r)) + geom_point(alpha = 0.15, size = 0.5) + geom_hline(yintercept = 0, colour = "red") +
   geom_smooth(se = FALSE, linewidth = 0.5) +
@@ -447,16 +463,13 @@ under warranty); these are associations, not causes.
 `r if (length(uncertain) == 1) paste0("Only the interval for \"", tolower(labs[terms == uncertain]), "\" contains zero") else paste(length(uncertain), "intervals contain zero")`,
 and every interval and p-value here comes after model selection, so they are exploratory.
 
-The model does three jobs for the marketplace. **Pricing:** when a seller creates an advert, the
-tool suggests $\hat{\text{price}} = e^{\hat y^*}e^{\hat\sigma^2/2}$. **Flagging:** on the log scale
-the gap between an advert's price and its prediction is a percentage, so the tool can tell a buyer
-"this car is 20% above comparable cars", and a 95% prediction interval, checked below, sets what
-counts as substantially more expensive. **Data collection:** colour showed no predictive benefit, so it is a
-candidate to leave off the form, and province matters only through a few broad groups; the fields
-worth getting right are age, mileage, segment, make, engine size, history and remaining warranty.
+The model does three jobs for the marketplace. **Pricing:** it suggests an asking price
+$\hat{\text{price}} = e^{\hat y^*}e^{\hat\sigma^2/2}$, not a completed sale price. **Flagging:** an
+advert is $100(\text{price}/\hat{\text{price}}-1)\%$ from its fitted asking price, and a 95% prediction
+interval, checked below, marks when that is unusual. **Data collection:** colour showed no predictive
+gain, so it can come off the form, and province matters only through a few broad groups.
 
 ```{r interval}
-# coverage of the 95% prediction interval on the 30 splits: pooled sigma against each segment's own spread
 cover <- function(m, va, s) { p <- predict(m, va, se.fit = TRUE)
   abs(log(va$price) - p$fit) <= qt(0.975, m$df.residual) * sqrt(p$se.fit^2 + s^2) }
 cov30 <- 100 * rowMeans(sapply(splits, function(ix) { tr <- work[ix, ]; va <- work[-ix, ]; m <- lm(fin, tr)
@@ -481,23 +494,22 @@ final_all  <- lm(formula(final), data = cars)   # refit on every car, holdout in
 test <- more(flag(read.csv("resources/project_testdata.txt", stringsAsFactors = TRUE)))
 pred <- exp(predict(final_all, test)) * exp(summary(final_all)$sigma^2 / 2)
 # predict() must keep every supplied row in its original order
-stopifnot(nrow(test) == 300, length(pred) == nrow(test), all(is.finite(pred)), all(pred > 0), all(pred < .Machine$integer.max))
+stopifnot(nrow(test) == 300, length(pred) == nrow(test), all(is.finite(pred)),
+          all(pred > 0), all(pred < .Machine$integer.max))
 preds <- setNames(data.frame(as.integer(round(pred))), group_name)  # never printed as 1e+05
 write.table(preds, paste0(group_name, ".txt"), row.names = FALSE, quote = FALSE)
 holdRMSE <- score(lm(fin, data = work), cars[hold, ])   # the model refitted without the holdout
 c(train = score(final, train), validation = score(final, valid), holdout = holdRMSE)
 ```
 
-Refitted without the holdout (Chapter 4), the model scores R`r format(holdRMSE, big.mark = ",")` on it,
-against a median price of R`r format(round(median(cars$price)), big.mark = ",")`. That is lower than the
-other two mostly because of which dear cars the holdout happened to draw, and since we looked at it
-during development it is a sanity check, not a fresh test.
+Refitted without the holdout (Chapter 4), the model scores R`r format(holdRMSE, big.mark = ",")` on it
+(median price R`r format(round(median(cars$price)), big.mark = ",")`), lower mostly through which dear
+cars it drew; we looked at it during development, so it is a sanity check, not a fresh test.
 
 # Conclusion
 
-The final model is a log-price regression with segment-specific depreciation, the individual makes,
-condition and history, remaining warranty and three province flags. On the repeatedly used
-validation split its RMSE is R`r format(score(final, valid), big.mark = ",")`, about
+The final log-price model, with segment-specific depreciation and three province flags, has an RMSE on
+the repeatedly used validation split of R`r format(score(final, valid), big.mark = ",")`, about
 `r round(100 * score(final, valid) / mean(valid$price))`% of the average price, an exploratory
 estimate for new listings. Its largest errors are on dear luxury cars, so the tool should flag
 listings with segment-specific intervals, which restore close to 95% coverage there.
