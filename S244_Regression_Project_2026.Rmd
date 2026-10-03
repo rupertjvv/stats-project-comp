@@ -23,15 +23,16 @@ fontsize: 10pt
 header-includes:
   - \usepackage{float}
   - \usepackage{booktabs}
-  - \setlength{\abovetopsep}{3pt}      # tables were sitting flush against the text
-  - \setlength{\belowbottomsep}{6pt}   # the gap under the bottom rule is the one that showed
+  - \setlength{\abovetopsep}{2pt}      # tables were sitting flush against the text
+  - \setlength{\belowbottomsep}{4pt}   # the gap under the bottom rule is the one that showed
   - \usepackage{fancyvrb}
   - \fvset{fontsize=\fontsize{7.5}{8.5}\selectfont}   # keep the visible analysis readable within six pages
-  - \setlength{\topsep}{2pt}         # default gap around every code and output block
+  - \setlength{\topsep}{1pt}         # default gap around every code and output block
   - \setlength{\partopsep}{0pt}      # is most of a line each, and there are a lot of them
   - \usepackage{setspace}
   - \setstretch{0.92}
-  - \setlength{\parskip}{0pt}          # indentation already separates paragraphs, buys the table gaps
+  - \setlength{\parskip}{0pt}          # paragraphs are told apart by their indent, which buys the table gaps
+  - \setlength{\parindent}{1em}        # the template sets this to zero, which ran paragraphs together
   - \setlength{\textfloatsep}{6pt plus 2pt minus 2pt}   # the default gap round each figure was
   - \setlength{\floatsep}{6pt plus 2pt minus 2pt}       # most of a paragraph, and with three
   - \setlength{\intextsep}{6pt plus 2pt minus 2pt}      # figures that pushed the report to 7 pages
@@ -96,7 +97,7 @@ There are `r format(nrow(cars), big.mark = ",")` cars and no missing values. In 
 is strongly right-skewed, so we test a transformation (Section 3.1), and the few very dear cars will
 dominate a rand RMSE. Price drops fast in the first years and then levels off, with a different
 curve for each segment, so we try a squared age term and a segment by age interaction (Section 3.3). Colour shows no clear link with price
-(one-way ANOVA, $p$ = `r round(anova(lm(log(price) ~ colour, cars))[1, "Pr(>F)"], 2)`).
+(one-way ANOVA on log price, $p$ = `r round(anova(lm(log(price) ~ colour, cars))[1, "Pr(>F)"], 2)`).
 
 ```{r eda, echo=FALSE, fig.height=1.5, fig.width=7.5, out.width="100%", fig.cap="Price distribution, smoothed age curves by segment, and price by colour on a log scale."}
 g1 <- ggplot(cars, aes(price)) + geom_histogram(bins = 40, fill = "steelblue") +
@@ -113,7 +114,7 @@ ggarrange(g1, g2, g3, ncol = 3, widths = c(1, 1.35, 1))
 
 # Training and validation sets
 
-We split the data before fitting anything. First, 15% is set aside as a holdout; we looked at it
+We split the data before comparing any models. First, 15% is set aside as a holdout; we looked at it
 during development, so it is a check rather than an independent test. The rest is split 80/20 into
 training and validation, keeping training large because `make` alone needs
 `r nlevels(cars$make) - 1` dummy variables. The seed makes the split reproducible.
@@ -135,8 +136,7 @@ the extra terms decides: the global $F$-test of Chapter 3 with the smaller model
 intercept-only one.
 
 ```{r repeat}
-set.seed(244)
-splits <- lapply(1:30, function(i) sample(nrow(work), floor(0.80 * nrow(work))))
+set.seed(244); splits <- lapply(1:30, function(i) sample(nrow(work), floor(0.80 * nrow(work))))
 rmse30 <- function(form) sapply(splits, function(ix) vr(lm(form, data = work[ix, ]), work[-ix, ]))
 # F-test on the training set for the terms one model adds to the other
 Fp <- function(old, new) anova(lm(old, data = train), lm(new, data = train))[2, "Pr(>F)"]
@@ -203,8 +203,9 @@ least `r min(table(cars$make))` cars, although one split cannot settle the quest
 
 ## Adding curvature and an interaction
 
-Next we add the curves from Figure 1: squared terms for age and mileage, then `segment` interacted
-with the age terms, comparing each step with the one before.
+Next we add curvature: squared terms for age and mileage, then `segment` interacted
+with the age terms, so each segment gets its own quadratic age curve and no term goes past age
+squared, comparing each step with the one before.
 
 ```{r compare}
 base <- log(price) ~ make + segment + vehicle_age + mileage + transmission + fuel_type +
@@ -227,14 +228,14 @@ ms <- versus(add(f5, "make:segment"), f5)   # the next step, not taken
 kbl(cmp)
 ```
 
-Neither squared term improves the 30-split average on its own. (Training RMSE can rise when a term
+Neither squared term brings the 30-split average below the additive model's. (Training RMSE can rise when a term
 is added, because fitting is on the log scale.) A separate age slope per segment takes
 R`r format(cmp["+ mileage^2", "over30"] - cmp["+ segment:age", "over30"], big.mark = ",")` off the
 average. A separate whole curve changes little, but we keep it because Figure 1
 shows the shapes differ and its partial $F$-test gives $p$ = `r signif(cmp["+ segment:age^2", "F.p"], 2)`.
 The next step, `make:segment`, fails both tests ($p$ = `r round(ms["F.p"], 2)`, losing
 `r 30 - ms["wins"]` of 30 splits by R`r ms["gain"]` on average): its
-`r sum(!is.na(coef(lm(add(f5, "make:segment"), train)))) - length(coef(fits[[5]]))` extra
+`r sum(!is.na(coef(lm(add(f5, "make:segment"), train)))) - length(coef(fits[[5]]))`
 coefficients rest on few cars.
 
 ## Re-checking the selection
@@ -257,8 +258,8 @@ cars <- flag(cars); work <- flag(work); train <- flag(train); valid <- flag(vali
 f7  <- add(f6, "low_prov")                     # both metro rows are scored on top of this
 tab <- rbind("chosen so far" = versus(f5, f5), "+ warranty_months" = versus(f5w, f5),  # each step
   "then - mileage^2" = versus(f6, f5w), "+ province, 9 levels" = versus(add(f6, "province"), f6),
-  "+ cheap-province flag" = versus(f7, f6), "+ metro flag, all makes" = versus(add(f7, "metro_all"), f7),
-  "+ metro flag, mainstream only" = versus(add(f7, "metro_main"), f7)); tab[1, -1] <- NA
+  "or a cheap-province flag" = versus(f7, f6), "+ metro flag, all makes" = versus(add(f7, "metro_all"), f7),
+  "or metro flag, mainstream only" = versus(add(f7, "metro_main"), f7)); tab[1, -1] <- NA
 fin0 <- add(f7, "metro_main"); final0 <- lm(fin0, data = train)   # refined in Section 3.5
 ee <- (valid$price - exp(predict(final0, valid)) * exp(summary(final0)$sigma^2 / 2))^2
 dear_error_share <- round(100 * sum(ee[valid$price >= quantile(valid$price, 0.75)]) / sum(ee))
@@ -277,17 +278,17 @@ correlate at `r round(cor(work$vehicle_age, work$mileage), 2)`, and the mileage 
 Province is where in-sample significance and prediction disagree: its
 `r nlevels(cars$province) - 1` dummies have a small partial $F$ p-value but worsen rand RMSE. The log
 scale weighs every percentage error equally, while rand RMSE is driven by dear cars (the most
-expensive quarter holds `r dear_error_share`% of the squared validation error), and eight
+expensive quarter holds `r dear_error_share`% of the squared validation error), and those
 coefficients add noise, the thinnest resting on `r min(table(train$province))` cars.
 
 That does not make province useless. It is almost unrelated to the other predictors, so each
-province's mean residual matches its fitted coefficient to within
+province's mean residual, less the Eastern Cape's, matches its fitted coefficient to within
 `r sprintf("%.1f", 100 * max(abs(pcf - (mr[-1] - mr[1]))))` percentage points, and we can test the
 residuals directly. Bonferroni-adjusted pairwise $t$-tests (Chapter 7) separate only
 `r sum(pv < 0.05, na.rm = TRUE)` of the `r choose(nlevels(cars$province), 2)` pairs, and each one
-puts Gauteng or the Western Cape above Free State or Limpopo. Two flags say this more simply. A
-cheap-province flag wins `r tab["+ cheap-province flag", "wins"]` of 30 splits. A metro flag on every
-car makes RMSE worse, but on mainstream makes only it wins `r tab["+ metro flag, mainstream only", "wins"]`. With both flags in,
+puts Gauteng or the Western Cape above the Free State or Limpopo. Two flags say this more simply. A
+cheap-province flag wins `r tab["or a cheap-province flag", "wins"]` of 30 splits. A metro flag on every
+car makes RMSE worse, but on mainstream makes only it wins `r tab["or metro flag, mainstream only", "wins"]`. With both flags in,
 `r if (remaining_pairs == 0) "no further pair is significant" else paste(remaining_pairs, "further pairs differ")`.
 The flags were found on residuals of cars the 30 splits reuse, which would flatter them, so we also
 relearn the groups inside each split from its training rows alone and score its validation rows.
@@ -300,7 +301,6 @@ learn <- function(tr) { r <- residuals(lm(f6, tr)); mr <- tapply(r, tr$province,
 nested <- sapply(splits, function(ix) { g <- learn(work[ix, ])
   d <- mutate(work, lowL = province %in% g$lo, hiL = province %in% g$hi & !make %in% c("Audi", "BMW", "Mercedes-Benz"))
   vr(lm(add(f6, "lowL + hiL"), d[ix, ]), d[-ix, ]) - vr(lm(f6, d[ix, ]), d[-ix, ]) })
-c(mean_change = round(mean(nested)), wins = sum(nested < 0))
 ```
 
 Relearned this way, the grouped model still averages R`r abs(round(mean(nested)))` lower RMSE and wins
@@ -334,11 +334,11 @@ scr <- t(sapply(cand, function(t) {
 t(head(scr[order(scr[, "gain"]), ], 5))    # the five that lower RMSE most
 ```
 
-Of the `r length(cand)` candidates the metro-under-warranty flag is clearly best, the next two are
+Of the `r length(cand)` candidates the metro-under-warranty flag gains the most, the next two are
 the same idea in another form, and the luxury accident flag is the next distinct one. We also add
 $\log(\text{age})$, which lets price fall faster early on than a quadratic can, and the table adds the
-three one at a time. Northern Cape's mean log residual (`r sprintf("%.1f%%", 100 * mr["Northern Cape"])`,
-from `r sum(train$province == "Northern Cape")` cars) sits with Limpopo's (`r sprintf("%.1f%%", 100 * mr["Limpopo"])`),
+three one at a time. The Northern Cape's mean log residual (`r sprintf("%.3f", mr["Northern Cape"])`,
+from `r sum(train$province == "Northern Cape")` cars) sits with Limpopo's (`r sprintf("%.3f", mr["Limpopo"])`),
 so the last row also tries it in the cheap-province flag.
 
 ```{r refine}
@@ -355,11 +355,11 @@ kbl(ref)
 Together the three lower the average by R`r abs(ref["all three at once", "gain"])`, win
 `r ref["all three at once", "wins"]` of the 30 splits and save
 R`r format(score(lm(fin0, train), valid) - score(final, valid), big.mark = ",")` on the original
-validation split (joint $F$ p-value `r round(ref["all three at once", "F.p"], 3)`). Moving Northern Cape changes the average
+validation split (joint $F$ p-value `r round(ref["all three at once", "F.p"], 3)`). Moving the Northern Cape changes the average
 by only R`r abs(ref["then Northern Cape joins low", "gain"])` and was suggested by these same cars, so it stays out. With
 `r length(cand)` tries on the same splits, these gains are exploratory. The final model regresses
-log price on every remaining predictor except colour and province, plus age squared and log age, lets both age
-slopes differ by segment, and adds four flags, `r length(coef(final))` coefficients in all. Its RMSE
+log price on every remaining predictor except colour and province, plus age squared and log age, lets the linear and
+squared age terms differ by segment, and adds four flags, `r length(coef(final))` coefficients in all. Its RMSE
 is R`r format(score(final, train), big.mark = ",")` on training and
 R`r format(score(final, valid), big.mark = ",")` on validation. The
 `r round(100 * (score(final, valid) / score(final, train) - 1))`% gap is small, but after this much selection it cannot rule out overfitting.
@@ -401,39 +401,36 @@ ggarrange(p1, p2, p3, ncol = 3, widths = c(1, 1, 1.3))
 
 ```{r diagnum}
 vf <- vif(lm(add(base, "warranty_months + low_prov + metro_main + metro_w + lux_acc"), train))[, 3]^2  # GVIF^(1/(2Df))^2
-normal_p <- lillie.test(rstandard(final))$p.value
-ff <- summary(final)$fstatistic
+normal_p <- lillie.test(rstandard(final))$p.value; ff <- summary(final)$fstatistic
 seg_sd <- tapply(residuals(final), train$segment, sd)                  # residual spread by segment
 round(c(lillie.p = normal_p, max.VIF = max(vf), seg_sd), 3)
 ```
 
-The residuals show no leftover curve, the Q-Q plot is straight apart from slightly heavy tails, and Lilliefors does not
+In Figure 3 the residuals show no leftover curve, the Q-Q plot is straight apart from slightly heavy tails, and Lilliefors does not
 reject normality at 5% ($p$ = `r round(normal_p, 2)`). Luxury residuals are about
 `r round(100 * (seg_sd["Luxury"] / mean(seg_sd[names(seg_sd) != "Luxury"]) - 1))`% more spread out
 than the rest, so constant variance is weaker there (Section 5 adjusts the interval for this). The third panel shows it in rand: prices follow
 the line with no bend, and the spread grows with price, mostly among luxury cars, as a constant
-percentage error should. Each car is a separate advert, so we take the errors as independent. On an additive version of the
+percentage error should. Each car is a separate advert, but no seller or date is recorded, so independence is assumed rather than tested. On an additive version of the
 model the largest VIF is `` `r names(which.max(vf))` `` at `r round(max(vf), 1)`, just above the
 Chapter 3 guideline of 4; squared, log and interaction terms correlate with their main effects by
 construction, so they are left out of this check.
 
 ```{r influence}
-p    <- length(coef(final)) - 1
-lev  <- hatvalues(final) > 2 * (p + 1) / nrow(train)  # rule of thumb: h_ii > 2(p+1)/n
+p    <- length(coef(final)) - 1; lev <- hatvalues(final) > 2 * (p + 1) / nrow(train)  # rule of thumb: h_ii > 2(p+1)/n
 out  <- abs(rstandard(final)) > 2                     # vertical outliers
 old  <- lev & out & train$vehicle_age == 20
 drop_change <- abs(score(lm(fin, train[!(lev & out), ]), valid) - score(final, valid))
-c(high_leverage = sum(lev), outliers = sum(out), both = sum(lev & out))
 ```
 
 `r sum(out)` cars (`r round(100 * mean(out), 1)`%) have a standardised residual above 2 in absolute
 value, close to the `r round(200 * pnorm(-2), 1)`% expected under normality. No car nears the notes'
-conservative leverage cut-off of $h_{ii} > 0.5$ (the largest is `r round(max(hatvalues(final)), 2)`),
-and `r sum(lev & out)` are both high-leverage and outlying. We checked each one: `r sum(old)` are 20-year-old luxury
+conservative leverage cut-off of $h_{ii} > 0.5$ (the largest is `r round(max(hatvalues(final)), 2)`).
+Under $h_{ii} > 2(p+1)/n$, `r sum(lev)` cars have high leverage, and `r sum(lev & out)` are also outlying. We checked each one: `r sum(old)` are 20-year-old luxury
 cars with `r format(min(train$mileage[old]), big.mark = ",")` km or more, and
 `r if (sum(lev & out & !old) == 1) "the other is a luxury car with a reported accident, which gets its leverage from the luxury accident flag" else paste(sum(lev & out & !old), "are younger cars")`.
 All are plausible adverts, and refitting without them moves validation RMSE by only
-R`r drop_change`, so we keep them: the marketplace has to price cars like these too.
+R`r drop_change`, so we keep them: the marketplace must price cars like these too.
 
 # What the model says, and how the business uses it
 
@@ -445,31 +442,32 @@ change with everything else held fixed; age is easier to read from Figure 2.
 
 ```{r interp}
 co    <- summary(final)$coefficients; ci <- confint(final)
-terms <- c("service_historyNone", "service_historyPartial", "accident_historyYes", "engine_size", "transmissionManual",
-           "seller_typePrivate", "previous_owners", "warranty_months", "low_provYes", "metro_mainYes", "metro_wYes", "lux_accYes")
-labs  <- c("No service history (vs full)", "Partial service history (vs full)", "Accident reported (vs none)", "Engine size, per extra litre",
-           "Manual (vs automatic)", "Private seller (vs dealership)", "Each extra previous owner", "Each extra year of warranty left",
-           "Free State or Limpopo", "Mainstream make in Gauteng or W. Cape", "Gauteng or W. Cape under warranty (extra)",
-           "Accident on a luxury car (extra)")
-mult  <- c(rep(1, 7), 12, rep(1, 4))          # warranty is far easier to read per year
-pc    <- function(z) 100 * (exp(mult * z) - 1)
+terms <- c("mileage", "service_historyNone", "service_historyPartial", "accident_historyYes", "engine_size", "fuel_typeHybrid",
+           "fuel_typePetrol", "transmissionManual", "seller_typePrivate", "previous_owners", "warranty_months", "low_provYes",
+           "metro_mainYes", "metro_wYes", "lux_accYes")
+labs  <- c("Each extra 10,000 km", "No service history (vs full)", "Partial service history (vs full)", "Accident reported (vs none)",
+           "Engine size, per extra litre", "Hybrid (vs diesel)", "Petrol (vs diesel)", "Manual (vs automatic)",
+           "Private seller (vs dealership)", "Each extra previous owner", "Each extra year of warranty left", "Free State or Limpopo",
+           "Mainstream make in Gauteng or W. Cape", "Gauteng or W. Cape under warranty (extra)", "Accident on a luxury car (extra)")
+mult  <- ifelse(terms == "mileage", 1e4, ifelse(terms == "warranty_months", 12, 1))   # easier to read per 10,000 km and per year
+pc    <- function(z) { x <- 100 * (exp(mult * z) - 1); sprintf(ifelse(abs(x) < 0.05, "%+.2f%%", "%+.1f%%"), x) }  # never "-0.0%"
 # the make ordering quoted below: spread across the premium three, then the step down
-mk    <- sort(c(Audi = 0, co[grep("^make", rownames(co)), 1]), decreasing = TRUE)
+mk    <- sort(c(Audi = 0, co[grep("^make", rownames(co)), 1]), decreasing = TRUE); names(mk) <- sub("^make", "", names(mk))
 prem  <- sprintf("%.0f", 100 * (exp(mk[1] - mk[3]) - 1))
 nxt   <- sprintf("%.0f", abs(100 * (exp(mk[4] - mk[3]) - 1)))
 uncertain <- terms[sign(ci[terms, 1]) != sign(ci[terms, 2])]
-kbl(data.frame(Factor = labs, `Change in price` = sprintf("%+.1f%%", pc(co[terms, 1])),
-               `95% CI` = sprintf("(%+.1f%%, %+.1f%%)", pc(ci[terms, 1]), pc(ci[terms, 2])),
+kbl(data.frame(Factor = labs, `Change in price` = pc(co[terms, 1]),
+               `95% CI` = sprintf("(%s, %s)", pc(ci[terms, 1]), pc(ci[terms, 2])),
                `p-value` = sapply(co[terms, 4], format.pval, digits = 2, eps = 1e-4), check.names = FALSE),
     row.names = FALSE)
 ```
 
 Figure 2 compares hypothetical listings of different ages at the median mileage and warranty for
-each age, not one car followed over time. Along that profile the fitted asking price of a bakkie falls about `r rate("Bakkie")`% a year over the first five years, against
+each age, not one car followed over time. Along that profile the fitted asking price of a bakkie falls about `r rate("Bakkie")`% a year from age one to age five, against
 `r rate("Luxury")`% for a luxury car, and at twenty years it is `r left("Bakkie")`% of the one-year
-price for a bakkie and `r left("Luxury")`% for a luxury car. The three premium makes are within `r prem`% of each other, and the next make
-is `r nxt`% cheaper. Listings with otherwise identical characteristics have fitted asking prices about
-`r round(abs(100 * (exp(co["low_provYes", 1]) - 1)))`% lower in Free State or Limpopo,
+price for a bakkie and `r left("Luxury")`% for a luxury car. `r names(mk)[1]`, `r names(mk)[2]` and `r names(mk)[3]` are within `r prem`% of each other, and
+`r names(mk)[4]`, the dearest mainstream make, is `r nxt`% below `r names(mk)[3]`. Listings with otherwise identical characteristics have fitted asking prices about
+`r round(abs(100 * (exp(co["low_provYes", 1]) - 1)))`% lower in the Free State or Limpopo,
 and mainstream listings about `r round(100 * (exp(co["metro_mainYes", 1]) - 1))`% higher in Gauteng
 or the Western Cape (about `r round(100 * (exp(co["metro_mainYes", 1] + co["metro_wYes", 1]) - 1))`%
 under warranty); these are associations, not causes.
@@ -479,17 +477,18 @@ and every interval and p-value here comes after model selection, so they are exp
 The model does three jobs for the marketplace. **Pricing:** it suggests an asking price
 $\hat{\text{price}} = e^{\hat y^*}e^{\hat\sigma^2/2}$, not a completed sale price. **Flagging:** an
 advert is $100(\text{price}/\hat{\text{price}}-1)\%$ from its fitted asking price, and a 95% prediction
-interval, checked below, marks when that is unusual. **Data collection:** AIC and BIC both drop
-colour, so it can come off the form, and province matters only through a few broad groups.
+interval, checked below, marks when that is unusual. **Data collection:** AIC and BIC drop colour;
+model year repeats age, so neither is needed on the form. Province matters only through a few broad groups.
 
 ```{r interval}
+band  <- function(s) { h <- qt(0.975, final$df.residual) * sqrt(median(predict(final, se.fit = TRUE)$se.fit^2) + s^2)
+  round(100 * abs(exp(c(-h, h) - sigma2 / 2) - 1)) }   # interval ends for a typical car, % of the suggested price
 cover <- function(m, va, s) { p <- predict(m, va, se.fit = TRUE)
   abs(log(va$price) - p$fit) <= qt(0.975, m$df.residual) * sqrt(p$se.fit^2 + s^2) }
 cov30 <- 100 * rowMeans(sapply(splits, function(ix) { tr <- work[ix, ]; va <- work[-ix, ]; m <- lm(fin, tr)
   s <- tapply(residuals(m), tr$segment, sd)[as.character(va$segment)]   # each segment's own residual spread
   a <- cover(m, va, summary(m)$sigma); b <- cover(m, va, s); l <- va$segment == "Luxury"
   c(pooled_all = mean(a), pooled_luxury = mean(a[l]), segment_all = mean(b), segment_luxury = mean(b[l])) }))
-round(cov30, 1)
 ```
 
 A flag is only as good as its interval. Over the 30 splits the pooled 95% prediction interval covers
@@ -497,7 +496,9 @@ A flag is only as good as its interval. Over the 30 splits the pooled 95% predic
 cars, the wider luxury spread from Section 4. Using each segment's own residual spread in
 place of the pooled $\hat\sigma$ lifts luxury coverage to `r round(cov30["segment_luxury"], 1)`% and
 leaves overall coverage at `r round(cov30["segment_all"], 1)`%, so the flag should use segment-specific
-intervals.
+intervals. They are wide: about `r band(median(seg_sd[names(seg_sd) != "Luxury"]))[1]`% below to
+`r band(median(seg_sd[names(seg_sd) != "Luxury"]))[2]`% above the suggested price for most cars and
+`r band(seg_sd["Luxury"])[1]`% below to `r band(seg_sd["Luxury"])[2]`% above for luxury cars, so the tool flags only large departures.
 
 # Final predictions
 
@@ -505,6 +506,7 @@ intervals.
 group_name <- "Group_80"             # names both the column and the file, spaces as "_"
 final_all  <- lm(formula(final), data = cars)   # refit on every car, holdout included
 test <- more(flag(read.csv("resources/project_testdata.txt", stringsAsFactors = TRUE)))
+h_test <- predict(final_all, test, se.fit = TRUE)$se.fit^2 / summary(final_all)$sigma^2   # leverage of each test car
 pred <- exp(predict(final_all, test)) * exp(summary(final_all)$sigma^2 / 2)
 # predict() must keep every supplied row in its original order
 stopifnot(nrow(test) == 300, length(pred) == nrow(test), all(is.finite(pred)),
@@ -515,7 +517,8 @@ holdRMSE <- score(lm(fin, data = work), cars[hold, ])   # the model refitted wit
 c(train = score(final, train), validation = score(final, valid), holdout = holdRMSE)
 ```
 
-Refitted without the holdout (Chapter 4), the model scores R`r format(holdRMSE, big.mark = ",")` on it
+The largest test-car leverage (`r sprintf("%.3f", max(h_test))`) is below the largest among the
+`r format(nrow(cars), big.mark = ",")` cars of the refit (`r sprintf("%.3f", max(hatvalues(final_all)))`), so there is no sign of hidden extrapolation. Refitted without the holdout (Chapter 4), the model scores R`r format(holdRMSE, big.mark = ",")` on it
 (its median price is R`r format(round(median(cars$price[hold])), big.mark = ",")`). It holds about as many dear cars as the
 validation set (`r round(100 * mean(cars$price[hold] >= quantile(work$price, 0.75)))`% against
 `r round(100 * mean(valid$price >= quantile(work$price, 0.75)))`% above the upper quartile), so the lower figure
@@ -526,5 +529,6 @@ shows how much RMSE moves between samples of a few hundred cars; we looked at it
 The final log-price model, with segment-specific depreciation and three province flags, has an RMSE on
 the repeatedly used validation split of R`r format(score(final, valid), big.mark = ",")`, about
 `r round(100 * score(final, valid) / mean(valid$price))`% of the average price, an exploratory
-estimate for new listings. Its largest errors are on dear luxury cars, so the tool should flag
-listings with segment-specific intervals, which bring luxury coverage close to 95%.
+estimate for new listings. Its largest errors are on dear luxury cars, so the marketplace should show
+each suggested price with its segment-specific interval and ask sellers priced outside it to check the mileage, service and
+accident history they entered.
