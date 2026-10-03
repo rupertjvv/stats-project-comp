@@ -13,13 +13,13 @@ GitHub's inline PDF viewer is unreliable, so if it does not load there is a
 
  - price is modelled on the log scale, which beat the rest of the Box-Cox grid on validation RMSE
    and is the only choice where the residuals pass a normality test
- - backward stepwise selection under AIC and BIC drops colour and province, and warranty comes
-   back once the age curves are in
+ - backward stepwise selection drops colour and warranty under both AIC and BIC, and BIC also
+   drops province; warranty comes back once the age curves are in
  - each segment gets its own age curve, plus a log age term for the steep drop in the first years
  - province comes back as flags rather than eight dummies: Free State and Limpopo are cheaper, and
    mainstream makes are dearer in Gauteng and the Western Cape
- - every comparison uses rand RMSE on the same 30 random 80/20 splits, so a close call is judged
-   on the paired difference rather than one noisy split
+ - from the age curves on, every comparison uses rand RMSE on the same 30 random 80/20 splits,
+   so a close call is judged on the paired difference rather than one noisy split
 
 The validation splits chose the model, so its validation RMSE is an estimate rather than an
 untouched test. The 15% holdout was also looked at during development and is only a sanity check.
