@@ -15,7 +15,7 @@ GitHub's inline PDF viewer is unreliable, so if it does not load there is a
    and is the only choice where the residuals pass a normality test
  - backward stepwise selection drops colour and warranty under both AIC and BIC, and BIC also
    drops province; warranty comes back once the age curves are in
- - each segment gets its own age curve, plus a log age term for the steep drop in the first years
+ - each segment gets its own age curve, plus a log age term that reshapes the curve in the first years
  - province comes back as flags rather than eight dummies: Free State and Limpopo are cheaper, and
    mainstream makes are dearer in Gauteng and the Western Cape
  - from the age curves on, every comparison uses rand RMSE on the same 30 random 80/20 splits,
