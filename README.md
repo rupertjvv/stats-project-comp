@@ -3,8 +3,8 @@
 A multiple linear regression model that predicts the asking price of a second hand car in rand
 from its advert, written for an online marketplace that wants to suggest a price when a seller
 lists a car and flag adverts that look over or under priced. Statistics 244 project, Stellenbosch
-University, 2026. It came first in the class prediction competition, one of three groups out of 84
-to reach the maximum score.
+University, 2026. It won the class prediction competition, ranked first of 67 groups in the final
+round with the maximum score.
 
 **[Read the report (PDF)](https://github.com/rupertjvv/stats-project-comp/blob/main/S244_Regression_Project_2026.pdf)**.
 GitHub's inline PDF viewer is unreliable, so if it does not load there is a
@@ -12,18 +12,18 @@ GitHub's inline PDF viewer is unreliable, so if it does not load there is a
 
 ## Competition result
 
-The test prices were never released. Each group submitted predictions for the same 300 test cars,
-the lecturer scored them on RMSE scaled to 0 to 100 between fixed bounds, and each group kept its
-best of three rounds. We were Group 80, and placed 2nd of 77 in round 1, then 1st of 72 and 1st of
-67 in rounds 2 and 3. The overall standings:
+The test prices were never released. Each group submitted predictions for the same 300 test cars
+in three rounds, and the lecturer scored them on RMSE, scaled to 0 to 100 and capped at 100. We were
+Group 80: 2nd of 77 in round 1, then 1st of 72 in round 2 and 1st of 67 in the final round. The
+final round's top five, as posted:
 
-| Overall rank | Group | Best score |
+| Rank | Group | Score |
 |---|---|---|
 | 1 | **Group 80 (us)** | **100.00** |
-| 1 | Group 15 | 100.00 |
-| 1 | Group 55 | 100.00 |
-| 4 | Group 1 | 99.66 |
-| 5 | Group 21 | 98.73 |
+| 2 | Group 55 | 100.00 |
+| 3 | Group 1 | 99.66 |
+| 4 | Group 21 | 98.73 |
+| 5 | Group 37 | 97.93 |
 
 ## How the model was built
 
