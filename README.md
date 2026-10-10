@@ -3,11 +3,27 @@
 A multiple linear regression model that predicts the asking price of a second hand car in rand
 from its advert, written for an online marketplace that wants to suggest a price when a seller
 lists a car and flag adverts that look over or under priced. Statistics 244 project, Stellenbosch
-University, 2026.
+University, 2026. It came first in the class prediction competition, one of three groups out of 84
+to reach the maximum score.
 
 **[Read the report (PDF)](https://github.com/rupertjvv/stats-project-comp/blob/main/S244_Regression_Project_2026.pdf)**.
 GitHub's inline PDF viewer is unreliable, so if it does not load there is a
 [direct download](https://raw.githubusercontent.com/rupertjvv/stats-project-comp/main/S244_Regression_Project_2026.pdf).
+
+## Competition result
+
+The test prices were never released. Each group submitted predictions for the same 300 test cars,
+the lecturer scored them on RMSE scaled to 0 to 100 between fixed bounds, and each group kept its
+best of three rounds. We were Group 80, and placed 2nd of 77 in round 1, then 1st of 72 and 1st of
+67 in rounds 2 and 3. The overall standings:
+
+| Overall rank | Group | Best score |
+|---|---|---|
+| 1 | **Group 80 (us)** | **100.00** |
+| 1 | Group 15 | 100.00 |
+| 1 | Group 55 | 100.00 |
+| 4 | Group 1 | 99.66 |
+| 5 | Group 21 | 98.73 |
 
 ## How the model was built
 
@@ -23,14 +39,6 @@ GitHub's inline PDF viewer is unreliable, so if it does not load there is a
 
 The validation splits chose the model, so its validation RMSE is an estimate rather than an
 untouched test. The 15% holdout was also looked at during development and is only a sanity check.
-
-## Competition result
-
-Each group had three rounds to submit predictions for the same 300 test cars, scored on RMSE and
-scaled to 0 to 100 between bounds the lecturer set. Our predictions came first in rounds 2 and 3
-with the maximum score of 100, out of 72 and 67 groups, after finishing second in round 1.
-
-![Every group's score in the three competition rounds, with Group 80 highlighted](competition/rankings.png)
 
 ## Running it
 
@@ -52,7 +60,6 @@ substitute Helvetica.
 | `S244_Regression_Project_2026.Rmd` | The full analysis, from the data split to the predictions |
 | `S244_Regression_Project_2026.pdf` | The knitted report, within the six page limit |
 | `Group_80.txt` | Test set predictions, one column, written on knit |
-| `competition/` | The posted scores for all three rounds and the script that plots them |
 | `resources/` | The brief, the train and test data, and the course material |
 
 Rupert van Vuuren. Stellenbosch University, 2026.
