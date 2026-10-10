@@ -24,6 +24,14 @@ GitHub's inline PDF viewer is unreliable, so if it does not load there is a
 The validation splits chose the model, so its validation RMSE is an estimate rather than an
 untouched test. The 15% holdout was also looked at during development and is only a sanity check.
 
+## Competition result
+
+Each group had three rounds to submit predictions for the same 300 test cars, scored on RMSE and
+scaled to 0 to 100 between bounds the lecturer set. Our predictions came first in rounds 2 and 3
+with the maximum score of 100, out of 72 and 67 groups, after finishing second in round 1.
+
+![Every group's score in the three competition rounds, with Group 80 highlighted](competition/rankings.png)
+
 ## Running it
 
 Needs R 4.6 or later with `dplyr`, `ggplot2`, `ggpubr`, `scales`, `car` and `nortest`. Knit the Rmd
@@ -44,6 +52,7 @@ substitute Helvetica.
 | `S244_Regression_Project_2026.Rmd` | The full analysis, from the data split to the predictions |
 | `S244_Regression_Project_2026.pdf` | The knitted report, within the six page limit |
 | `Group_80.txt` | Test set predictions, one column, written on knit |
+| `competition/` | The posted scores for all three rounds and the script that plots them |
 | `resources/` | The brief, the train and test data, and the course material |
 
 Rupert van Vuuren. Stellenbosch University, 2026.
