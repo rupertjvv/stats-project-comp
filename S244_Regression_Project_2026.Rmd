@@ -9,6 +9,9 @@
 #  - refitting on every car and writing Group_80.txt
 #
 # Author: Rupert
+#
+# Changes made: [Rupert]
+#  - made small p-values and missing validation RMSE readable in the tables
 title: "Pricing Second-Hand Cars: A Multiple Linear Regression Model"
 subtitle: "Statistics 244 - AF Regression Project 2026"
 author: "Rupert van Vuuren"
@@ -69,8 +72,13 @@ options(knitr.table.format = "latex", knitr.kable.NA = "", width = 130)   # tabl
 # readable column names in the tables, and p-values to two figures
 nice <- c(lillie.p = "Lilliefors p", adj.R2 = "adj. R2", trainRMSE = "training RMSE", validRMSE = "validation RMSE",
           over30 = "mean over 30", gain = "change in RMSE", wins = "wins of 30", F.p = "partial F p")
-kbl  <- function(x, ...) { x <- as.data.frame(x); p <- !is.null(x$F.p)
-  if (p) x$F.p <- sapply(x$F.p, function(v) if (is.na(v)) NA else format.pval(v, digits = 2, eps = 1e-4, nsmall = 2))
+# Rupert - Added consistent p-value and missing RMSE formatting to the table helper
+kbl  <- function(x, ...) { x <- as.data.frame(x); p <- !is.null(x$F.p) || !is.null(x$lillie.p)
+  if (!is.null(x$F.p)) x$F.p <- sapply(x$F.p, function(v) if (is.na(v)) NA else format.pval(v, digits = 2, eps = 1e-4, nsmall = 2))
+  # p-values below 0.0001 read as <0.0001 in every table, not 0.0000 or <1e-04, and an RMSE that could not be computed says so
+  if (!is.null(x$lillie.p)) x$lillie.p <- ifelse(x$lillie.p < 1e-4, "<0.0001", sprintf("%.4f", x$lillie.p))
+  if (!is.null(x$validRMSE) && anyNA(x$validRMSE)) x$validRMSE <- ifelse(is.na(x$validRMSE), "n/a", x$validRMSE)
+  x[] <- lapply(x, function(v) if (is.character(v)) sub("^<1e-04$", "<0.0001", v) else v)
   names(x) <- ifelse(names(x) %in% names(nice), nice[names(x)], names(x))
   knitr::kable(x, booktabs = TRUE, linesep = "", align = if (p) "r", ...) }
 ```
