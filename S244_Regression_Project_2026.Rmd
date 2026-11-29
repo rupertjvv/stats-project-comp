@@ -12,9 +12,12 @@
 #
 # Changes made: [Rupert]
 #  - made small p-values and missing validation RMSE readable in the tables
+#  - named the rest of Group 80 under my name on the byline
 title: "Pricing Second-Hand Cars: A Multiple Linear Regression Model"
 subtitle: "Statistics 244 - AF Regression Project 2026"
-author: "Rupert van Vuuren"
+author: |
+  | Rupert van Vuuren
+  | Submitted as Group 80 with Kyle Landon Phiri, Kgethilwe Segoale and Matthew Williams
 date: "`r format(Sys.Date(), '%d %B %Y')`"
 output:
   pdf_document:

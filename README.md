@@ -62,4 +62,5 @@ substitute Helvetica.
 | `Group_80.txt` | Test set predictions, one column, written on knit |
 | `resources/` | The train and test data, as supplied with the brief |
 
-Rupert van Vuuren. Stellenbosch University, 2026.
+Rupert van Vuuren. Submitted as Group 80 with Kyle Landon Phiri, Kgethilwe Segoale and Matthew
+Williams. Stellenbosch University, 2026.
