@@ -21,3 +21,7 @@ Regression Project - Content to Understand.pdf
 
 # local working copies, not part of the repo
 submission/
+
+# course slides and the project brief, kept locally but not part of the repo
+resources/*.pdf
+resources/chapter*/

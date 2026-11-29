@@ -60,6 +60,6 @@ substitute Helvetica.
 | `S244_Regression_Project_2026.Rmd` | The full analysis, from the data split to the predictions |
 | `S244_Regression_Project_2026.pdf` | The knitted report, within the six page limit |
 | `Group_80.txt` | Test set predictions, one column, written on knit |
-| `resources/` | The brief, the train and test data, and the course material |
+| `resources/` | The train and test data, as supplied with the brief |
 
 Rupert van Vuuren. Stellenbosch University, 2026.
